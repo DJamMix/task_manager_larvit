@@ -9,6 +9,7 @@ import { NavRail, type NavTab } from './components/NavRail';
 import { ProjectsView } from './components/ProjectsView';
 import { SettingsModal } from './components/SettingsModal';
 import { TasksView } from './components/TasksView';
+import { TrackerView } from './components/TrackerView';
 import type { AppConfig, CallConnection, Capabilities, User } from './types';
 
 const defaultCapabilities: Capabilities = {
@@ -225,8 +226,18 @@ export function App() {
             />
           )}
 
+          {tab === 'tracker' && capabilities.my_tasks && (
+            <TrackerView
+              onOpenTask={(taskId) => {
+                setJumpTaskId(taskId);
+                setTab('tasks');
+              }}
+            />
+          )}
+
           {tab === 'projects' && capabilities.can_view_projects && (
             <ProjectsView
+              canCreateProjects={capabilities.can_create_tasks}
               onOpenProjectTasks={(projectId) => {
                 setProjectFilter(projectId);
                 setTab('tasks');

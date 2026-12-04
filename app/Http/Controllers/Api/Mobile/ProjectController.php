@@ -61,4 +61,27 @@ class ProjectController extends Controller
 
         return response()->json(['projects' => $projects]);
     }
+
+    public function store(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (!$user->hasAccess('platform.systems.projects')) {
+            abort(403, 'Нет права создавать проекты');
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:150'],
+            'code' => ['nullable', 'string', 'max:20'],
+            'description' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $project = Project::query()->create([
+            'name' => trim($data['name']),
+            'code' => $data['code'] ? strtoupper(trim($data['code'])) : null,
+            'description' => $data['description'] ?? null,
+        ]);
+
+        return response()->json(['project' => $project], 201);
+    }
 }

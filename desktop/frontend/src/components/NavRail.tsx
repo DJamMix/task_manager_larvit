@@ -2,6 +2,7 @@ import React from 'react';
 import {
   CheckSquare,
   FolderKanban,
+  Kanban,
   LayoutDashboard,
   MessageSquare,
   Moon,
@@ -13,7 +14,7 @@ import type { Capabilities, User } from '../types';
 import { Avatar } from './Avatar';
 import { BrandLogo } from './BrandLogo';
 
-export type NavTab = 'dashboard' | 'chats' | 'tasks' | 'projects' | 'admin';
+export type NavTab = 'dashboard' | 'chats' | 'tasks' | 'tracker' | 'projects' | 'admin';
 
 type NavRailProps = {
   activeTab: NavTab;
@@ -76,6 +77,18 @@ export const NavRail: React.FC<NavRailProps> = ({
         >
           <CheckSquare size={21} />
           <span>Задачи</span>
+        </button>
+      )}
+
+      {capabilities.my_tasks && (
+        <button
+          type="button"
+          className={`rail-item ${activeTab === 'tracker' ? 'active' : ''}`}
+          onClick={() => onSelectTab('tracker')}
+          title="Доски, Спринты, Workflow"
+        >
+          <Kanban size={21} />
+          <span>Доски</span>
         </button>
       )}
 

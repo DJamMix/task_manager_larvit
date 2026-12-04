@@ -46,17 +46,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = () => {
+    setLoading(true);
+    setError('');
     void api<DashboardData>('/dashboard')
       .then((res) => setData(res))
+      .catch((err: any) => setError(err?.message || 'Не удалось загрузить дашборд'))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    load();
   }, []);
 
-  if (loading || !data) {
+  if (loading) {
     return (
       <div className="chat-stage" style={{ padding: 24 }}>
         <div style={{ color: 'var(--text-muted)' }}>Загрузка дашборда...</div>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="chat-stage" style={{ padding: 24 }}>
+        <div style={{ maxWidth: 480, padding: 18, borderRadius: 12, background: 'var(--bg-sidebar)', border: '1px solid var(--border)' }}>
+          <div style={{ color: 'var(--danger)', fontWeight: 700, marginBottom: 8 }}>Ошибка загрузки дашборда</div>
+          <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 14 }}>
+            {error || 'Нет данных от сервера. Убедитесь, что серверное API обновлено.'}
+          </div>
+          <button type="button" className="btn btn-primary" onClick={load}>
+            Повторить
+          </button>
+        </div>
       </div>
     );
   }
