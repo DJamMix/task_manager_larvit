@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"git.sr.ht/~jackmordaunt/go-toast/v2"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -185,6 +186,31 @@ func (a *App) WindowClose() {
 	}
 }
 
+// SetWindowTitle updates the native window title (e.g. with unread count).
+func (a *App) SetWindowTitle(title string) {
+	if a.ctx != nil && title != "" {
+		runtime.WindowSetTitle(a.ctx, title)
+	}
+}
+
+// NotifySystem sends a native OS desktop notification.
+func (a *App) NotifySystem(title string, body string) {
+	a.mu.RLock()
+	enabled := a.cfg.NotificationsEnabled
+	a.mu.RUnlock()
+	if !enabled {
+		return
+	}
+	go func() {
+		n := toast.Notification{
+			AppID: "CrewDev TaskManager",
+			Title: title,
+			Body:  body,
+		}
+		_ = n.Push()
+	}()
+}
+
 // DownloadFile prompts the user to save an attachment from the server via Go HTTP client.
 func (a *App) DownloadFile(relOrAbsURL string, suggestedName string) (string, error) {
 	if a.ctx == nil {
@@ -242,11 +268,28 @@ func (a *App) DownloadFile(relOrAbsURL string, suggestedName string) (string, er
 }
 
 // ProxyHandler forwards /__proxy/* to ServerURL with Bearer token (eliminating CORS)
-// and /__portal/* to ServerURL stripping X-Frame-Options so the full web portal embeds cleanly.
+// and /__portal/* (plus Portal asset/web paths like /admin, /css, /js, /vendor, /storage, /login)
+// to ServerURL stripping X-Frame-Options so the full web portal embeds cleanly.
 func (a *App) ProxyHandler() http.Handler {
+	isPortalAssetOrRoute := func(p string, referer string) bool {
+		if strings.HasPrefix(p, "/__portal") {
+			return true
+		}
+		if strings.Contains(referer, "/__portal") {
+			return true
+		}
+		prefixes := []string{"/admin", "/login", "/logout", "/css/", "/js/", "/vendor/", "/images/", "/storage/", "/orchid/", "/call/"}
+		for _, pre := range prefixes {
+			if p == pre || strings.HasPrefix(p, pre) {
+				return true
+			}
+		}
+		return false
+	}
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		isAPI := strings.HasPrefix(r.URL.Path, "/__proxy/")
-		isPortal := strings.HasPrefix(r.URL.Path, "/__portal/")
+		isPortal := !isAPI && isPortalAssetOrRoute(r.URL.Path, r.Header.Get("Referer"))
 		if !isAPI && !isPortal {
 			http.NotFound(w, r)
 			return
@@ -260,11 +303,13 @@ func (a *App) ProxyHandler() http.Handler {
 		var targetPath string
 		if isAPI {
 			targetPath = strings.TrimPrefix(r.URL.Path, "/__proxy")
-		} else {
+		} else if strings.HasPrefix(r.URL.Path, "/__portal") {
 			targetPath = strings.TrimPrefix(r.URL.Path, "/__portal")
 			if targetPath == "" {
 				targetPath = "/"
 			}
+		} else {
+			targetPath = r.URL.Path
 		}
 
 		targetURL := base + targetPath
@@ -273,13 +318,15 @@ func (a *App) ProxyHandler() http.Handler {
 		}
 
 		var bodyReader io.Reader
-		if r.Body != nil {
+		if r.Body != nil && r.Method != http.MethodGet && r.Method != http.MethodHead {
 			bodyBytes, err := io.ReadAll(r.Body)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusBadGateway)
 				return
 			}
-			bodyReader = bytes.NewReader(bodyBytes)
+			if len(bodyBytes) > 0 {
+				bodyReader = bytes.NewReader(bodyBytes)
+			}
 		}
 
 		req, err := http.NewRequestWithContext(r.Context(), r.Method, targetURL, bodyReader)
@@ -291,7 +338,7 @@ func (a *App) ProxyHandler() http.Handler {
 		// Copy safe headers
 		for k, vals := range r.Header {
 			lk := strings.ToLower(k)
-			if lk == "host" || lk == "origin" || lk == "referer" || lk == "connection" || lk == "content-length" {
+			if lk == "host" || lk == "origin" || lk == "referer" || lk == "connection" || lk == "content-length" || lk == "accept-encoding" {
 				continue
 			}
 			for _, v := range vals {
@@ -307,7 +354,7 @@ func (a *App) ProxyHandler() http.Handler {
 		if parsed, err := url.Parse(base); err == nil {
 			req.Host = parsed.Host
 			req.Header.Set("Origin", base)
-			req.Header.Set("Referer", base+"/")
+			req.Header.Set("Referer", base+targetPath)
 		}
 
 		resp, err := a.httpClient.Do(req)
@@ -319,7 +366,24 @@ func (a *App) ProxyHandler() http.Handler {
 
 		for k, vals := range resp.Header {
 			lk := strings.ToLower(k)
-			if lk == "x-frame-options" || lk == "content-security-policy" || lk == "transfer-encoding" {
+			if lk == "x-frame-options" || lk == "content-security-policy" || lk == "transfer-encoding" || lk == "content-length" {
+				continue
+			}
+			if lk == "set-cookie" {
+				// Strip Domain and Secure so WebView2 on wails.localhost accepts session/XSRF cookies
+				for _, v := range vals {
+					cleaned := strings.ReplaceAll(v, "; Secure", "")
+					cleaned = strings.ReplaceAll(cleaned, "; secure", "")
+					if idx := strings.Index(strings.ToLower(cleaned), "; domain="); idx != -1 {
+						rest := cleaned[idx+9:]
+						if semi := strings.Index(rest, ";"); semi != -1 {
+							cleaned = cleaned[:idx] + rest[semi:]
+						} else {
+							cleaned = cleaned[:idx]
+						}
+					}
+					w.Header().Add(k, cleaned)
+				}
 				continue
 			}
 			for _, v := range vals {

@@ -19,6 +19,40 @@ export type User = {
   roles: string[];
 };
 
+export type Capabilities = {
+  chats: boolean;
+  my_tasks: boolean;
+  calls: boolean;
+  can_create_chat: boolean;
+  can_start_direct: boolean;
+  can_manage_invites: boolean;
+  can_view_projects: boolean;
+  can_create_tasks: boolean;
+  is_guest_chat: boolean;
+};
+
+export type ProjectSummary = {
+  id: number;
+  name: string;
+  code: string;
+  description: string;
+  total_tasks: number;
+  active_tasks: number;
+  completed_tasks: number;
+};
+
+export type UserInviteItem = {
+  id: number;
+  token: string;
+  url: string;
+  status: 'active' | 'used' | 'expired';
+  expires_at?: string;
+  expires_label?: string;
+  used_at?: string;
+  used_by_name?: string | null;
+  creator_name?: string | null;
+};
+
 export type ChatSummary = {
   id: number;
   type: string;

@@ -63,6 +63,19 @@ class ChatService
     {
         $exceptId = (int) $actor->id;
 
+        if ($actor->isGuestChat()) {
+            // Приглашённый гость видит только тех, с кем уже есть личный чат (кто написал первым)
+            return User::query()
+                ->whereKeyNot($exceptId)
+                ->whereHas('chats', fn ($q) => $q
+                    ->where('chats.type', 'direct')
+                    ->whereHas('members', fn ($m) => $m->where('users.id', $exceptId)))
+                ->orderBy('name')
+                ->get()
+                ->mapWithKeys(fn (User $u) => [$u->id => $u->displayName()])
+                ->all();
+        }
+
         if ($actor->isClientAccount()) {
             return User::query()
                 ->whereKeyNot($exceptId)
@@ -192,6 +205,10 @@ class ChatService
 
     public function assertCanDirectWith(User $actor, int $otherUserId): void
     {
+        if ($actor->isGuestChat()) {
+            abort(403, 'Вы не можете начинать новые диалоги. Дождитесь, пока вам напишут.');
+        }
+
         if ((int) $otherUserId === (int) $actor->id || !$this->isChatMemberUserId($otherUserId)) {
             abort(422, 'Нельзя создать личный чат с этим пользователем');
         }

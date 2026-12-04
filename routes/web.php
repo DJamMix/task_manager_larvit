@@ -1,10 +1,18 @@
 <?php
 
+use App\Http\Controllers\InviteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::get('/invite/{token}', [InviteController::class, 'show'])
+    ->middleware('web')
+    ->name('invites.show');
+Route::post('/invite/{token}', [InviteController::class, 'register'])
+    ->middleware('web')
+    ->name('invites.register');
 
 Route::get('/call/guest/{token}', function (string $token, \App\Services\CallService $calls) {
     $call = $calls->findOpenByGuestToken($token);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Mail, Server } from 'lucide-react';
 import { api, getConfig, saveSession, updateSettings } from '../api';
+import { BrandLogo } from './BrandLogo';
 import type { User } from '../types';
 
 type LoginViewProps = {
@@ -42,7 +43,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
     <div className="login-screen">
       <div className="login-card">
         <div className="brand-header">
-          <div className="brand-logo">CD</div>
+          <BrandLogo size={46} />
           <div>
             <h1 className="brand-title">CrewDev TaskManager</h1>
           </div>

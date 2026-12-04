@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\Mobile\AuthController;
 use App\Http\Controllers\Api\Mobile\CallController;
 use App\Http\Controllers\Api\Mobile\ChatController;
 use App\Http\Controllers\Api\Mobile\DeviceController;
+use App\Http\Controllers\Api\Mobile\InviteController as MobileInviteController;
+use App\Http\Controllers\Api\Mobile\ProjectController;
 use App\Http\Controllers\Api\Mobile\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +25,7 @@ Route::prefix('mobile')->group(function () {
         Route::get('chats/picker', [ChatController::class, 'picker']);
         Route::get('chats/interlocutors', [ChatController::class, 'interlocutors']);
         Route::post('chats/direct', [ChatController::class, 'createDirect']);
+        Route::post('chats/group', [ChatController::class, 'createGroup']);
         Route::get('chats/{chat}', [ChatController::class, 'show']);
         Route::get('chats/{chat}/messages', [ChatController::class, 'history']);
         Route::post('chats/{chat}/messages', [ChatController::class, 'send']);
@@ -30,6 +33,7 @@ Route::prefix('mobile')->group(function () {
         Route::post('chats/{chat}/messages/forward', [ChatController::class, 'forward']);
         Route::post('chats/{chat}/typing', [ChatController::class, 'typing']);
         Route::post('chats/{chat}/pin', [ChatController::class, 'pin']);
+        Route::post('chats/{chat}/mute', [ChatController::class, 'mute']);
 
         Route::post('chats/{chat}/calls/start', [CallController::class, 'start']);
         Route::post('calls/{call}/join', [CallController::class, 'join']);
@@ -37,9 +41,16 @@ Route::prefix('mobile')->group(function () {
         Route::post('calls/{call}/end', [CallController::class, 'end']);
 
         Route::get('tasks', [TaskController::class, 'index']);
+        Route::get('tasks/meta', [TaskController::class, 'meta']);
+        Route::post('tasks', [TaskController::class, 'store']);
         Route::get('tasks/{task}', [TaskController::class, 'show']);
         Route::post('tasks/{task}/comments', [TaskController::class, 'comment']);
         Route::post('tasks/{task}/status', [TaskController::class, 'changeStatus']);
+
+        Route::get('projects', [ProjectController::class, 'index']);
+
+        Route::get('invites', [MobileInviteController::class, 'index']);
+        Route::post('invites', [MobileInviteController::class, 'store']);
 
         Route::post('device/push-token', [DeviceController::class, 'storePushToken']);
 

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
+  Bell,
+  BellOff,
   Download,
   FileText,
   Forward,
@@ -16,6 +18,7 @@ import {
   Square,
   Trash2,
   UserPlus,
+  Users,
   Video,
   X,
 } from 'lucide-react';
@@ -25,9 +28,11 @@ import {
   notifyDesktop,
   playNotificationSound,
   proxiedMediaUrl,
+  rewriteHtmlMedia,
 } from '../api';
 import type {
   CallConnection,
+  Capabilities,
   ChatMessage,
   ChatSummary,
   Interlocutor,
@@ -38,12 +43,14 @@ import { Avatar } from './Avatar';
 import { VoicePlayer } from './VoicePlayer';
 
 type MessengerViewProps = {
+  capabilities: Capabilities;
   onUnreadChange: (count: number) => void;
   onStartCall: (conn: CallConnection, title: string) => void;
   onOpenTask?: (taskId: number) => void;
 };
 
 export const MessengerView: React.FC<MessengerViewProps> = ({
+  capabilities,
   onUnreadChange,
   onStartCall,
   onOpenTask,
@@ -70,6 +77,9 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [forwardMsg, setForwardMsg] = useState<ChatMessage | null>(null);
   const [showNewDm, setShowNewDm] = useState(false);
+  const [showNewGroup, setShowNewGroup] = useState(false);
+  const [groupTitle, setGroupTitle] = useState('');
+  const [groupMembers, setGroupMembers] = useState<number[]>([]);
   const [interlocutors, setInterlocutors] = useState<Interlocutor[]>([]);
   const [dmSearch, setDmSearch] = useState('');
   const [showScrollFab, setShowScrollFab] = useState(false);
@@ -212,9 +222,9 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
     setSending(true);
     try {
       const fd = new FormData();
-      if (trimmed) fd.append('body', trimmed);
-      if (replyTo) fd.append('parent_id', String(replyTo.id));
-      pendingFiles.forEach((f) => fd.append('attachments[]', f));
+      if (trimmed) fd.append('message[text]', trimmed);
+      if (replyTo) fd.append('message[parent_id]', String(replyTo.id));
+      pendingFiles.forEach((f) => fd.append('message_files[]', f, f.name));
 
       const res = await api<{ message: ChatMessage }>(`/chats/${activeChatId}/messages`, {
         method: 'POST',
@@ -230,6 +240,8 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
         return [...prev, res.message];
       });
       requestAnimationFrame(() => scrollToBottom(true));
+    } catch (err: any) {
+      alert(err?.message || 'Не удалось отправить сообщение');
     } finally {
       setSending(false);
     }
@@ -258,15 +270,23 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
       rec.stream.getTracks().forEach((t) => t.stop());
       mediaRecRef.current = null;
 
+      const ext = (blob.type || '').includes('mp4') || (blob.type || '').includes('aac') ? 'm4a' : 'webm';
       const fd = new FormData();
-      fd.append('voice', blob, `voice-${Date.now()}.webm`);
-      const res = await api<{ message: ChatMessage }>(`/chats/${activeChatId}/messages`, {
-        method: 'POST',
-        formData: fd,
-      });
-      setMessages((prev) => [...prev, res.message]);
-      sinceIdRef.current = Math.max(sinceIdRef.current, res.message.id);
-      requestAnimationFrame(() => scrollToBottom(true));
+      fd.append('message_voice', blob, `voice-${Date.now()}.${ext}`);
+      fd.append('message[voice_duration]', String(Math.max(1, recordSec)));
+      if (replyTo) fd.append('message[parent_id]', String(replyTo.id));
+      try {
+        const res = await api<{ message: ChatMessage }>(`/chats/${activeChatId}/messages`, {
+          method: 'POST',
+          formData: fd,
+        });
+        setReplyTo(null);
+        setMessages((prev) => [...prev, res.message]);
+        sinceIdRef.current = Math.max(sinceIdRef.current, res.message.id);
+        requestAnimationFrame(() => scrollToBottom(true));
+      } catch (err: any) {
+        alert(err?.message || 'Голосовое не отправлено');
+      }
       return;
     }
 
@@ -322,6 +342,38 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
     );
   };
 
+  const handleMuteToggle = async () => {
+    if (!activeChatId) return;
+    const res = await api<{ muted: boolean }>(`/chats/${activeChatId}/mute`, { method: 'POST' });
+    setActiveChat((prev) => (prev ? { ...prev, muted: res.muted } : prev));
+    setChats((prev) =>
+      prev.map((c) => (c.id === activeChatId ? { ...c, muted: res.muted } : c)),
+    );
+  };
+
+  const openNewGroupModal = async () => {
+    setGroupTitle('');
+    setGroupMembers([]);
+    setShowNewGroup(true);
+    const res = await api<{ users: Interlocutor[] }>('/chats/interlocutors');
+    setInterlocutors(res.users || []);
+  };
+
+  const createGroupChat = async () => {
+    if (!groupTitle.trim() || groupMembers.length === 0) return;
+    try {
+      const res = await api<{ chat: ChatSummary }>('/chats/group', {
+        method: 'POST',
+        body: { title: groupTitle.trim(), member_ids: groupMembers },
+      });
+      setShowNewGroup(false);
+      await loadChats();
+      void openChat(res.chat.id);
+    } catch (err: any) {
+      alert(err?.message || 'Не удалось создать группу');
+    }
+  };
+
   const startChatCall = async (video: boolean) => {
     if (!activeChatId || !activeChat) return;
     try {
@@ -369,14 +421,28 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
       <section className="list-sidebar">
         <div className="sidebar-head">
           <h2>Чаты</h2>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={openNewDmModal}
-            title="Начать личный чат"
-          >
-            <UserPlus size={18} />
-          </button>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {capabilities.can_start_direct && (
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={openNewDmModal}
+                title="Начать личный чат"
+              >
+                <UserPlus size={18} />
+              </button>
+            )}
+            {capabilities.can_create_chat && (
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={openNewGroupModal}
+                title="Создать группу"
+              >
+                <Users size={18} />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="search-box">
@@ -516,6 +582,14 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  className={`icon-btn ${activeChat.muted ? 'active' : ''}`}
+                  onClick={handleMuteToggle}
+                  title={activeChat.muted ? 'Включить уведомления' : 'Отключить уведомления'}
+                >
+                  {activeChat.muted ? <BellOff size={18} /> : <Bell size={18} />}
+                </button>
+                <button
+                  type="button"
                   className={`icon-btn ${activeChat.pinned ? 'active' : ''}`}
                   onClick={handlePinToggle}
                   title={activeChat.pinned ? 'Открепить' : 'Закрепить'}
@@ -650,8 +724,14 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
 
                       {m.text && (
                         <div
-                          className="msg-text"
-                          dangerouslySetInnerHTML={{ __html: m.html || m.text }}
+                          className="msg-text rich-html"
+                          onClick={(e) => {
+                            const target = e.target as HTMLElement;
+                            if (target.tagName === 'IMG') {
+                              setLightboxUrl((target as HTMLImageElement).src);
+                            }
+                          }}
+                          dangerouslySetInnerHTML={{ __html: rewriteHtmlMedia(m.html || m.text) }}
                         />
                       )}
 
@@ -916,6 +996,61 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                     <Plus size={16} color="var(--accent)" />
                   </div>
                 ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* New Group Modal */}
+      {showNewGroup && (
+        <div className="modal-backdrop" onClick={() => setShowNewGroup(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>Создать групповой чат</h3>
+              <button type="button" className="icon-btn" onClick={() => setShowNewGroup(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="field">
+                <label>Название группы</label>
+                <input
+                  className="input"
+                  placeholder="Например: Команда проекта"
+                  value={groupTitle}
+                  onChange={(e) => setGroupTitle(e.target.value)}
+                />
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                Участники ({groupMembers.length})
+              </div>
+              <div style={{ maxHeight: 240, overflowY: 'auto', marginBottom: 14 }}>
+                {interlocutors.map((u) => {
+                  const checked = groupMembers.includes(u.id);
+                  return (
+                    <div
+                      key={u.id}
+                      className={`chat-row ${checked ? 'active' : ''}`}
+                      onClick={() =>
+                        setGroupMembers((prev) =>
+                          checked ? prev.filter((id) => id !== u.id) : [...prev, u.id],
+                        )
+                      }
+                    >
+                      <Avatar url={u.avatar_url} initials={u.initials} color={u.color} size={34} />
+                      <div style={{ flex: 1, fontWeight: 600, fontSize: 13.5 }}>{u.label}</div>
+                      <input type="checkbox" checked={checked} readOnly />
+                    </div>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-block"
+                disabled={!groupTitle.trim() || groupMembers.length === 0}
+                onClick={createGroupChat}
+              >
+                Создать группу
+              </button>
             </div>
           </div>
         </div>

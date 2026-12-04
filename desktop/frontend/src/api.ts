@@ -19,6 +19,8 @@ declare global {
           WindowMinimize: () => Promise<void>;
           WindowToggleMaximise: () => Promise<void>;
           WindowClose: () => Promise<void>;
+          SetWindowTitle: (title: string) => Promise<void>;
+          NotifySystem: (title: string, body: string) => Promise<void>;
         };
       };
     };
@@ -151,6 +153,14 @@ export function proxiedMediaUrl(rawUrl: string): string {
   return rawUrl;
 }
 
+export function rewriteHtmlMedia(html: string): string {
+  if (!html || !isWails()) return html;
+  const base = currentConfig.server_url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return html
+    .replace(new RegExp(`src=["']${base}(/[^"']+)["']`, 'gi'), 'src="/__proxy$1"')
+    .replace(/src=["'](\/(?:storage|admin|api)[^"']+)["']/gi, 'src="/__proxy$1"');
+}
+
 export function portalBaseUrl(): string {
   if (isWails()) {
     return '/__portal/admin';
@@ -243,9 +253,21 @@ export function playNotificationSound(): void {
 
 export function notifyDesktop(title: string, body: string): void {
   if (!currentConfig.notifications_enabled) return;
+  if (window.go?.main?.App?.NotifySystem) {
+    void window.go.main.App.NotifySystem(title, body);
+    return;
+  }
   if ('Notification' in window && Notification.permission === 'granted') {
     new Notification(title, { body });
   } else if ('Notification' in window && Notification.permission === 'default') {
     void Notification.requestPermission();
+  }
+}
+
+export function setWindowUnreadTitle(unread: number): void {
+  const title = unread > 0 ? `(${unread}) CrewDev TaskManager` : 'CrewDev TaskManager';
+  document.title = title;
+  if (window.go?.main?.App?.SetWindowTitle) {
+    void window.go.main.App.SetWindowTitle(title);
   }
 }

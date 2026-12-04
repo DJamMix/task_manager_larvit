@@ -14,8 +14,10 @@ final class RoleCatalog
 
     public const STAFF_SLUGS = ['admin', 'pm', 'manager', 'employee'];
 
-    /** Кто может быть в чатах (сотрудники + клиентские контакты) */
-    public const CHAT_MEMBER_SLUGS = ['admin', 'pm', 'manager', 'employee', 'client', 'client_employer', 'client_contact'];
+    public const GUEST_CHAT_SLUG = 'guest_chat';
+
+    /** Кто может быть в чатах (сотрудники + клиентские контакты + приглашённые гости) */
+    public const CHAT_MEMBER_SLUGS = ['admin', 'pm', 'manager', 'employee', 'client', 'client_employer', 'client_contact', 'guest_chat'];
 
     /**
      * @return array<string, array{name: string, description: string, permissions: list<string>}>
@@ -109,6 +111,14 @@ final class RoleCatalog
                 'name' => 'Контакт клиента',
                 'description' => 'Чаты + просмотр задач, где добавлен наблюдателем (отдельный раздел)',
                 'permissions' => $clientContact,
+            ],
+            'guest_chat' => [
+                'name' => 'Приглашённый гость',
+                'description' => 'Только общение в чатах с теми, кто написал первым; сам начать диалог не может',
+                'permissions' => [
+                    'platform.systems.attachment',
+                    'platform.systems.chats',
+                ],
             ],
         ];
     }

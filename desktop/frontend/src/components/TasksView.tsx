@@ -5,21 +5,46 @@ import {
   Download,
   FileText,
   MessageSquare,
+  Plus,
   Search,
   Send,
+  X,
 } from 'lucide-react';
-import { api, downloadAttachment } from '../api';
-import type { CommentCard, PipelineStep, StatusAction, TaskCard } from '../types';
+import { api, downloadAttachment, proxiedMediaUrl, rewriteHtmlMedia } from '../api';
+import type { Capabilities, CommentCard, PipelineStep, StatusAction, TaskCard } from '../types';
 import { Avatar } from './Avatar';
 
+function isImageFile(name: string, mime?: string): boolean {
+  if (mime && mime.startsWith('image/')) return true;
+  return /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name);
+}
+
 type TasksViewProps = {
+  capabilities: Capabilities;
   initialTaskId?: number | null;
+  projectIdFilter?: number | null;
 };
 
-export const TasksView: React.FC<TasksViewProps> = ({ initialTaskId }) => {
+export const TasksView: React.FC<TasksViewProps> = ({
+  capabilities,
+  initialTaskId,
+  projectIdFilter,
+}) => {
   const [tasks, setTasks] = useState<TaskCard[]>([]);
+  const [scope, setScope] = useState<'my' | 'inbox' | 'all' | 'completed'>('my');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [meta, setMeta] = useState<{
+    projects: Array<{ id: number; name: string }>;
+    categories: Array<{ id: number; name: string }>;
+    executors: Array<{ id: number; name: string }>;
+  }>({ projects: [], categories: [], executors: [] });
+  const [newName, setNewName] = useState('');
+  const [newDesc, setNewDesc] = useState('');
+  const [newProjectId, setNewProjectId] = useState('');
+  const [newExecutorId, setNewExecutorId] = useState('');
 
   const [selectedId, setSelectedId] = useState<number | null>(initialTaskId || null);
   const [detail, setDetail] = useState<TaskCard | null>(null);
@@ -30,17 +55,60 @@ export const TasksView: React.FC<TasksViewProps> = ({ initialTaskId }) => {
   const [canDiscuss, setCanDiscuss] = useState(false);
   const [subTab, setSubTab] = useState<'comments' | 'history'>('comments');
   const [commentText, setCommentText] = useState('');
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
-  const loadTasks = useCallback(async (q = '') => {
-    setLoading(true);
-    try {
-      const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-      const res = await api<{ tasks: TaskCard[] }>(`/tasks${qs}`);
-      setTasks(res.tasks || []);
-    } finally {
-      setLoading(false);
+  const loadTasks = useCallback(
+    async (q = '', nextScope = scope) => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams();
+        params.set('scope', nextScope);
+        if (q.trim()) params.set('q', q.trim());
+        if (projectIdFilter) params.set('project_id', String(projectIdFilter));
+        const res = await api<{ tasks: TaskCard[] }>(`/tasks?${params.toString()}`);
+        setTasks(res.tasks || []);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [scope, projectIdFilter],
+  );
+
+  const openCreateModal = async () => {
+    setShowCreate(true);
+    const res = await api<{
+      projects: Array<{ id: number; name: string }>;
+      categories: Array<{ id: number; name: string }>;
+      executors: Array<{ id: number; name: string }>;
+    }>('/tasks/meta');
+    setMeta(res);
+    if (!newProjectId && res.projects[0]) {
+      setNewProjectId(String(res.projects[0].id));
     }
-  }, []);
+  };
+
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim() || !newProjectId) return;
+    try {
+      const res = await api<{ task: TaskCard }>('/tasks', {
+        method: 'POST',
+        body: {
+          name: newName.trim(),
+          description: newDesc.trim(),
+          project_id: Number(newProjectId),
+          executor_id: newExecutorId ? Number(newExecutorId) : undefined,
+        },
+      });
+      setShowCreate(false);
+      setNewName('');
+      setNewDesc('');
+      await loadTasks(query, scope);
+      void openTask(res.task.id);
+    } catch (err: any) {
+      alert(err?.message || 'Не удалось создать задачу');
+    }
+  };
 
   const openTask = useCallback(async (id: number) => {
     setSelectedId(id);
@@ -73,29 +141,42 @@ export const TasksView: React.FC<TasksViewProps> = ({ initialTaskId }) => {
   const changeStatus = async (act: StatusAction) => {
     if (!detail) return;
     if (act.confirm && !window.confirm(act.confirm)) return;
-    await api(`/tasks/${detail.id}/status`, {
-      method: 'POST',
-      body: { status: act.to },
-    });
-    await openTask(detail.id);
-    await loadTasks(query);
+    try {
+      await api(`/tasks/${detail.id}/status`, {
+        method: 'POST',
+        body: { status: act.to },
+      });
+      await openTask(detail.id);
+      await loadTasks(query);
+    } catch (err: any) {
+      alert(err?.message || 'Не удалось сменить статус');
+    }
   };
 
   const sendComment = async () => {
     if (!detail || !commentText.trim()) return;
-    await api(`/tasks/${detail.id}/comments`, {
-      method: 'POST',
-      body: { body: commentText.trim() },
-    });
-    setCommentText('');
-    await openTask(detail.id);
+    try {
+      await api(`/tasks/${detail.id}/comments`, {
+        method: 'POST',
+        body: { text: commentText.trim() },
+      });
+      setCommentText('');
+      await openTask(detail.id);
+    } catch (err: any) {
+      alert(err?.message || 'Не удалось отправить комментарий');
+    }
   };
 
   return (
     <div className="workspace-pane">
       <section className="list-sidebar">
         <div className="sidebar-head">
-          <h2>Мои задачи</h2>
+          <h2>Задачи</h2>
+          {capabilities.can_create_tasks && (
+            <button type="button" className="icon-btn" onClick={openCreateModal} title="Создать задачу">
+              <Plus size={18} />
+            </button>
+          )}
         </div>
 
         <div className="search-box">
@@ -107,10 +188,55 @@ export const TasksView: React.FC<TasksViewProps> = ({ initialTaskId }) => {
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                void loadTasks(e.target.value);
+                void loadTasks(e.target.value, scope);
               }}
             />
           </div>
+        </div>
+
+        <div className="filter-tabs" style={{ flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`filter-pill ${scope === 'my' ? 'active' : ''}`}
+            onClick={() => {
+              setScope('my');
+              void loadTasks(query, 'my');
+            }}
+          >
+            Мои
+          </button>
+          <button
+            type="button"
+            className={`filter-pill ${scope === 'inbox' ? 'active' : ''}`}
+            onClick={() => {
+              setScope('inbox');
+              void loadTasks(query, 'inbox');
+            }}
+          >
+            Входящие
+          </button>
+          {capabilities.can_create_tasks && (
+            <button
+              type="button"
+              className={`filter-pill ${scope === 'all' ? 'active' : ''}`}
+              onClick={() => {
+                setScope('all');
+                void loadTasks(query, 'all');
+              }}
+            >
+              Все
+            </button>
+          )}
+          <button
+            type="button"
+            className={`filter-pill ${scope === 'completed' ? 'active' : ''}`}
+            onClick={() => {
+              setScope('completed');
+              void loadTasks(query, 'completed');
+            }}
+          >
+            Архив
+          </button>
         </div>
 
         <div className="scroll-list">
@@ -218,37 +344,56 @@ export const TasksView: React.FC<TasksViewProps> = ({ initialTaskId }) => {
             )}
 
             <div
-              className="selectable"
+              className="selectable rich-html"
               style={{
-                padding: 18,
-                borderRadius: 14,
+                padding: 16,
+                borderRadius: 12,
                 background: 'var(--bg-sidebar)',
                 border: '1px solid var(--border)',
                 marginBottom: 18,
                 fontSize: 14,
-                lineHeight: 1.55,
+              }}
+              onClick={(e) => {
+                const target = e.target as HTMLElement;
+                if (target.tagName === 'IMG') {
+                  setLightboxUrl((target as HTMLImageElement).src);
+                }
               }}
               dangerouslySetInnerHTML={{
-                __html: detail.description_html || detail.description || 'Описание отсутствует',
+                __html: rewriteHtmlMedia(detail.description_html || detail.description || 'Описание отсутствует'),
               }}
             />
 
             {detail.attachments && detail.attachments.length > 0 && (
               <div style={{ marginBottom: 18 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Вложения</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {detail.attachments.map((att) => (
-                    <button
-                      key={att.id}
-                      type="button"
-                      className="btn btn-soft"
-                      onClick={() => downloadAttachment(att.url, att.name)}
-                    >
-                      <FileText size={14} />
-                      <span>{att.name}</span>
-                      <Download size={13} />
-                    </button>
-                  ))}
+                <div className="att-gallery">
+                  {detail.attachments
+                    .filter((att) => isImageFile(att.name, att.mime))
+                    .map((att) => {
+                      const src = proxiedMediaUrl(att.url);
+                      return (
+                        <div key={att.id} className="att-thumb" onClick={() => setLightboxUrl(src)} title={att.name}>
+                          <img src={src} alt={att.name} loading="lazy" />
+                        </div>
+                      );
+                    })}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                  {detail.attachments
+                    .filter((att) => !isImageFile(att.name, att.mime))
+                    .map((att) => (
+                      <button
+                        key={att.id}
+                        type="button"
+                        className="btn btn-soft"
+                        onClick={() => downloadAttachment(att.url, att.name)}
+                      >
+                        <FileText size={14} />
+                        <span>{att.name}</span>
+                        <Download size={13} />
+                      </button>
+                    ))}
                 </div>
               </div>
             )}
@@ -291,10 +436,42 @@ export const TasksView: React.FC<TasksViewProps> = ({ initialTaskId }) => {
                       <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.created_label}</span>
                     </div>
                     <div
-                      className="selectable"
-                      style={{ fontSize: 13.5, lineHeight: 1.45 }}
-                      dangerouslySetInnerHTML={{ __html: c.html || c.text }}
+                      className="selectable rich-html"
+                      style={{ fontSize: 13.5 }}
+                      onClick={(e) => {
+                        const target = e.target as HTMLElement;
+                        if (target.tagName === 'IMG') {
+                          setLightboxUrl((target as HTMLImageElement).src);
+                        }
+                      }}
+                      dangerouslySetInnerHTML={{ __html: rewriteHtmlMedia(c.html || c.text) }}
                     />
+                    {c.attachments && c.attachments.length > 0 && (
+                      <div className="att-gallery">
+                        {c.attachments.map((att) =>
+                          isImageFile(att.name) ? (
+                            <div
+                              key={att.id}
+                              className="att-thumb"
+                              onClick={() => setLightboxUrl(proxiedMediaUrl(att.url))}
+                            >
+                              <img src={proxiedMediaUrl(att.url)} alt={att.name} loading="lazy" />
+                            </div>
+                          ) : (
+                            <button
+                              key={att.id}
+                              type="button"
+                              className="btn btn-soft"
+                              onClick={() => downloadAttachment(att.url, att.name)}
+                            >
+                              <FileText size={13} />
+                              <span>{att.name}</span>
+                              <Download size={12} />
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -319,6 +496,85 @@ export const TasksView: React.FC<TasksViewProps> = ({ initialTaskId }) => {
           </div>
         )}
       </section>
+
+      {lightboxUrl && (
+        <div className="modal-backdrop" onClick={() => setLightboxUrl(null)}>
+          <img
+            src={lightboxUrl}
+            alt="Preview"
+            style={{ maxWidth: '90vw', maxHeight: '90vh', borderRadius: 10 }}
+          />
+        </div>
+      )}
+
+      {showCreate && (
+        <div className="modal-backdrop" onClick={() => setShowCreate(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>Новая задача</h3>
+              <button type="button" className="icon-btn" onClick={() => setShowCreate(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form className="modal-body" onSubmit={handleCreateTask}>
+              <div className="field">
+                <label>Название</label>
+                <input
+                  className="input"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Краткая суть задачи"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label>Проект</label>
+                <select
+                  className="input"
+                  value={newProjectId}
+                  onChange={(e) => setNewProjectId(e.target.value)}
+                  required
+                >
+                  {meta.projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Исполнитель</label>
+                <select
+                  className="input"
+                  value={newExecutorId}
+                  onChange={(e) => setNewExecutorId(e.target.value)}
+                >
+                  <option value="">Назначить на себя</option>
+                  {meta.executors.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Описание</label>
+                <textarea
+                  className="composer-input"
+                  rows={4}
+                  style={{ width: '100%' }}
+                  value={newDesc}
+                  onChange={(e) => setNewDesc(e.target.value)}
+                  placeholder="Детали, шаги, ссылки..."
+                />
+              </div>
+              <button type="submit" className="btn btn-primary btn-block">
+                Создать задачу
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

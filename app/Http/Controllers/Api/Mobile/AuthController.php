@@ -47,6 +47,7 @@ class AuthController extends Controller
             'token' => $token,
             'token_type' => 'Bearer',
             'user' => $presenter->userBrief($user->load('roles')),
+            'capabilities' => $this->capabilities($user),
         ]);
     }
 
@@ -58,14 +59,37 @@ class AuthController extends Controller
 
         return response()->json([
             'user' => $presenter->userBrief($user),
-            'capabilities' => [
-                'chats' => $user->hasAccess('platform.systems.chats'),
-                'my_tasks' => $user->hasAccess('platform.systems.my_tasks')
-                    || $user->hasAccess('platform.systems.contact.tasks')
-                    || $user->hasAccess('platform.systems.client.project.tasks.view'),
-                'calls' => $user->hasAccess('platform.systems.chats'),
-            ],
+            'capabilities' => $this->capabilities($user),
         ]);
+    }
+
+    private function capabilities(User $user): array
+    {
+        $isGuest = $user->isGuestChat();
+
+        return [
+            'chats' => $user->hasAccess('platform.systems.chats'),
+            'my_tasks' => !$isGuest && (
+                $user->hasAccess('platform.systems.my_tasks')
+                || $user->hasAccess('platform.systems.contact.tasks')
+                || $user->hasAccess('platform.systems.client.project.tasks.view')
+                || $user->hasAccess('platform.systems.tasks')
+            ),
+            'calls' => $user->hasAccess('platform.systems.chats'),
+            'can_create_chat' => !$isGuest && $user->hasAccess('platform.systems.chats.create'),
+            'can_start_direct' => !$isGuest,
+            'can_manage_invites' => $user->hasAccess('platform.systems.users'),
+            'can_view_projects' => !$isGuest && (
+                $user->hasAccess('platform.systems.projects')
+                || $user->hasAccess('platform.systems.client.projects')
+                || $user->hasAccess('platform.systems.my_tasks')
+            ),
+            'can_create_tasks' => !$isGuest && (
+                $user->hasAccess('platform.systems.tasks')
+                || $user->hasAccess('platform.systems.my_tasks')
+            ),
+            'is_guest_chat' => $isGuest,
+        ];
     }
 
     public function logout(Request $request): JsonResponse

@@ -298,6 +298,49 @@ class ChatController extends Controller
         return response()->json(['pinned' => $pinned]);
     }
 
+    public function mute(Request $request, Chat $chat): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $this->assertChats($user);
+        $this->assertMember($chat, $user);
+
+        $muted = $this->chats->toggleMute($chat, $user);
+
+        return response()->json(['muted' => $muted]);
+    }
+
+    public function createGroup(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $this->assertChats($user);
+
+        if (!$user->hasAccess('platform.systems.chats.create')) {
+            abort(403, 'Нет права создавать групповые чаты');
+        }
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'min:1', 'max:120'],
+            'member_ids' => ['required', 'array', 'min:1'],
+            'member_ids.*' => ['integer', 'exists:users,id'],
+            'description' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $chat = $this->chats->createGroup(
+            $user,
+            $data['title'],
+            $data['member_ids'],
+            $data['description'] ?? null
+        );
+
+        $listed = $this->chats->chatsFor($user)->firstWhere('id', $chat->id) ?? $chat;
+
+        return response()->json([
+            'chat' => $this->presenter->chatSummary($listed, $user),
+        ], 201);
+    }
+
     public function picker(Request $request): JsonResponse
     {
         /** @var User $user */

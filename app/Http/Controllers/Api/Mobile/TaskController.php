@@ -28,19 +28,50 @@ class TaskController extends Controller
         $this->assertTasks($user);
 
         $userId = (int) $user->id;
+        $scope = (string) $request->query('scope', 'my');
+        $projectId = (int) $request->query('project_id', 0);
+
         $query = Task::query()
             ->with(['project', 'category', 'executor', 'queue'])
-            ->where(function ($q) use ($userId) {
+            ->orderByDesc('id');
+
+        if ($scope === 'all' && $user->hasAccess('platform.systems.tasks')) {
+            // Все активные задачи (для админа/PM)
+            $query->whereNotIn('status', [
+                TaskStatusEnum::COMPLETED->value,
+                TaskStatusEnum::CANCELED->value,
+            ]);
+        } elseif ($scope === 'inbox') {
+            $query->where('executor_id', $userId)
+                ->whereIn('status', [
+                    TaskStatusEnum::NEW->value,
+                    TaskStatusEnum::ESTIMATION->value,
+                ]);
+        } elseif ($scope === 'completed') {
+            $query->where(function ($q) use ($userId, $user) {
+                if (!$user->hasAccess('platform.systems.tasks')) {
+                    $q->where('executor_id', $userId)
+                        ->orWhereRaw('JSON_CONTAINS(COALESCE(observers_ids, "[]"), ?)', [json_encode($userId)]);
+                }
+            })->whereIn('status', [
+                TaskStatusEnum::COMPLETED->value,
+                TaskStatusEnum::CANCELED->value,
+            ]);
+        } else {
+            $query->where(function ($q) use ($userId) {
                 $q->where('executor_id', $userId)
                     ->orWhereRaw('JSON_CONTAINS(COALESCE(observers_ids, "[]"), ?)', [json_encode($userId)]);
-            })
-            ->whereNotIn('status', [
+            })->whereNotIn('status', [
                 TaskStatusEnum::COMPLETED->value,
                 TaskStatusEnum::CANCELED->value,
                 TaskStatusEnum::UNPAID->value,
                 TaskStatusEnum::DEMO->value,
-            ])
-            ->orderByDesc('id');
+            ]);
+        }
+
+        if ($projectId > 0) {
+            $query->where('project_id', $projectId);
+        }
 
         if ($search = trim((string) $request->query('q', ''))) {
             $query->where(function ($q) use ($search) {
@@ -50,7 +81,7 @@ class TaskController extends Controller
             });
         }
 
-        $page = $query->paginate(min(50, max(10, (int) $request->integer('per_page', 20))));
+        $page = $query->paginate(min(50, max(10, (int) $request->integer('per_page', 30))));
 
         return response()->json([
             'tasks' => collect($page->items())->map(fn (Task $t) => $this->taskCard($t, $user))->values(),
@@ -60,6 +91,69 @@ class TaskController extends Controller
                 'total' => $page->total(),
             ],
         ]);
+    }
+
+    public function meta(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $this->assertTasks($user);
+
+        $projects = \App\Models\Project::query()->orderBy('name')->get(['id', 'name']);
+        $categories = \App\Models\TaskCategory::query()->orderBy('name')->get(['id', 'name']);
+        $executors = User::query()
+            ->where(fn ($q) => $q->where('is_bot', false)->orWhereNull('is_bot'))
+            ->whereHas('roles', fn ($q) => $q->whereIn('slug', \App\Support\RoleCatalog::STAFF_SLUGS))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return response()->json([
+            'projects' => $projects,
+            'categories' => $categories,
+            'executors' => $executors->map(fn (User $u) => [
+                'id' => (int) $u->id,
+                'name' => $u->displayName(),
+            ])->values(),
+        ]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $this->assertTasks($user);
+
+        if (!$user->hasAccess('platform.systems.tasks') && !$user->hasAccess('platform.systems.my_tasks')) {
+            abort(403, 'Нет права создавать задачи');
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'description' => ['nullable', 'string'],
+            'project_id' => ['required', 'integer', 'exists:projects,id'],
+            'category_id' => ['nullable', 'integer', 'exists:task_categories,id'],
+            'executor_id' => ['nullable', 'integer', 'exists:users,id'],
+            'priority' => ['nullable', 'string', 'max:32'],
+            'end_datetime' => ['nullable', 'date'],
+        ]);
+
+        $task = Task::query()->create([
+            'name' => trim($data['name']),
+            'description' => $data['description'] ?? '',
+            'project_id' => (int) $data['project_id'],
+            'category_id' => $data['category_id'] ?? null,
+            'executor_id' => $data['executor_id'] ?? $user->id,
+            'creator_id' => $user->id,
+            'status' => TaskStatusEnum::NEW->value,
+            'priority' => $data['priority'] ?? 'normal',
+            'end_datetime' => $data['end_datetime'] ?? null,
+        ]);
+
+        $task->load(['project', 'category', 'executor', 'queue']);
+
+        return response()->json([
+            'task' => $this->taskCard($task, $user, true),
+        ], 201);
     }
 
     public function show(Request $request, Task $task): JsonResponse

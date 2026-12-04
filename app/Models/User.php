@@ -112,6 +112,15 @@ class User extends Authenticatable
         return $this->roles->pluck('slug')->contains('client_contact');
     }
 
+    /** Приглашённый гость — только чаты с теми, кто написал первым */
+    public function isGuestChat(): bool
+    {
+        $slugs = $this->roles->pluck('slug');
+
+        return $slugs->contains(RoleCatalog::GUEST_CHAT_SLUG)
+            && $slugs->intersect(RoleCatalog::STAFF_SLUGS)->isEmpty();
+    }
+
     /** Клиент / заказчик — доступ к задачам своих проектов */
     public function isClientWithTaskAccess(): bool
     {

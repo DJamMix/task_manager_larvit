@@ -1,16 +1,18 @@
 import React from 'react';
 import {
   CheckSquare,
-  Globe,
+  FolderKanban,
   MessageSquare,
   Moon,
   Settings,
   Sun,
+  UserPlus,
 } from 'lucide-react';
-import type { User } from '../types';
+import type { Capabilities, User } from '../types';
 import { Avatar } from './Avatar';
+import { BrandLogo } from './BrandLogo';
 
-export type NavTab = 'chats' | 'tasks' | 'portal';
+export type NavTab = 'chats' | 'tasks' | 'projects' | 'invites';
 
 type NavRailProps = {
   activeTab: NavTab;
@@ -20,6 +22,7 @@ type NavRailProps = {
   onToggleTheme: () => void;
   onOpenSettings: () => void;
   user: User;
+  capabilities: Capabilities;
 };
 
 export const NavRail: React.FC<NavRailProps> = ({
@@ -30,11 +33,12 @@ export const NavRail: React.FC<NavRailProps> = ({
   onToggleTheme,
   onOpenSettings,
   user,
+  capabilities,
 }) => {
   return (
     <aside className="nav-rail">
-      <div className="rail-brand" title="CrewDev TaskManager">
-        CD
+      <div style={{ marginBottom: 10 }} title="CrewDev TaskManager">
+        <BrandLogo size={40} />
       </div>
 
       <button
@@ -50,25 +54,41 @@ export const NavRail: React.FC<NavRailProps> = ({
         )}
       </button>
 
-      <button
-        type="button"
-        className={`rail-item ${activeTab === 'tasks' ? 'active' : ''}`}
-        onClick={() => onSelectTab('tasks')}
-        title="Мои задачи (Ctrl+2)"
-      >
-        <CheckSquare size={21} />
-        <span>Задачи</span>
-      </button>
+      {capabilities.my_tasks && (
+        <button
+          type="button"
+          className={`rail-item ${activeTab === 'tasks' ? 'active' : ''}`}
+          onClick={() => onSelectTab('tasks')}
+          title="Задачи (Ctrl+2)"
+        >
+          <CheckSquare size={21} />
+          <span>Задачи</span>
+        </button>
+      )}
 
-      <button
-        type="button"
-        className={`rail-item ${activeTab === 'portal' ? 'active' : ''}`}
-        onClick={() => onSelectTab('portal')}
-        title="Веб-портал (Ctrl+3)"
-      >
-        <Globe size={21} />
-        <span>Портал</span>
-      </button>
+      {capabilities.can_view_projects && (
+        <button
+          type="button"
+          className={`rail-item ${activeTab === 'projects' ? 'active' : ''}`}
+          onClick={() => onSelectTab('projects')}
+          title="Проекты (Ctrl+3)"
+        >
+          <FolderKanban size={21} />
+          <span>Проекты</span>
+        </button>
+      )}
+
+      {capabilities.can_manage_invites && (
+        <button
+          type="button"
+          className={`rail-item ${activeTab === 'invites' ? 'active' : ''}`}
+          onClick={() => onSelectTab('invites')}
+          title="Приглашения (Ctrl+4)"
+        >
+          <UserPlus size={21} />
+          <span>Гости</span>
+        </button>
+      )}
 
       <div className="rail-spacer" />
 
