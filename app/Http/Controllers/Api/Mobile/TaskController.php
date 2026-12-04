@@ -183,8 +183,8 @@ class TaskController extends Controller
         $history = $comments->where('is_system', true)->values()
             ->map(fn ($c) => $this->commentCard($c))->values();
 
-        $canChange = (int) $task->executor_id === (int) $user->id
-            && $task->canChangeWorkflow((int) $user->id);
+        $canChange = $user->hasAccess('platform.systems.tasks')
+            || ((int) $task->executor_id === (int) $user->id && $task->canChangeWorkflow((int) $user->id));
 
         $transitions = $canChange
             ? TaskStatusEnum::executorTransitions((string) $task->status)
@@ -242,7 +242,7 @@ class TaskController extends Controller
         $this->assertTasks($user);
         $this->assertCanView($task, $user);
 
-        if (!$task->canChangeWorkflow((int) $user->id) || (int) $task->executor_id !== (int) $user->id) {
+        if (!$user->hasAccess('platform.systems.tasks') && (!$task->canChangeWorkflow((int) $user->id) || (int) $task->executor_id !== (int) $user->id)) {
             return response()->json(['message' => 'Нельзя менять статус'], 403);
         }
 
@@ -376,7 +376,8 @@ class TaskController extends Controller
     private function assertTasks(User $user): void
     {
         if (
-            !$user->hasAccess('platform.systems.my_tasks')
+            !$user->hasAccess('platform.systems.tasks')
+            && !$user->hasAccess('platform.systems.my_tasks')
             && !$user->hasAccess('platform.systems.contact.tasks')
             && !$user->hasAccess('platform.systems.client.project.tasks.view')
         ) {
@@ -386,6 +387,9 @@ class TaskController extends Controller
 
     private function assertCanView(Task $task, User $user): void
     {
+        if ($user->hasAccess('platform.systems.tasks')) {
+            return;
+        }
         $uid = (int) $user->id;
         $observers = collect($task->observers_ids ?? [])->map(fn ($id) => (int) $id)->all();
         if ((int) $task->executor_id === $uid || in_array($uid, $observers, true)) {

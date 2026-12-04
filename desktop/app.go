@@ -207,7 +207,15 @@ func (a *App) NotifySystem(title string, body string) {
 			Title: title,
 			Body:  body,
 		}
-		_ = n.Push()
+		if err := n.Push(); err != nil {
+			// Fallback to Windows PowerShell AUMID when app is running portable without Start Menu shortcut
+			fallback := toast.Notification{
+				AppID: `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`,
+				Title: title,
+				Body:  body,
+			}
+			_ = fallback.Push()
+		}
 	}()
 }
 

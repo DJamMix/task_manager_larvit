@@ -6,10 +6,12 @@ use App\Http\Controllers\Api\Mobile\AttachmentController;
 use App\Http\Controllers\Api\Mobile\AuthController;
 use App\Http\Controllers\Api\Mobile\CallController;
 use App\Http\Controllers\Api\Mobile\ChatController;
+use App\Http\Controllers\Api\Mobile\DashboardController;
 use App\Http\Controllers\Api\Mobile\DeviceController;
 use App\Http\Controllers\Api\Mobile\InviteController as MobileInviteController;
 use App\Http\Controllers\Api\Mobile\ProjectController;
 use App\Http\Controllers\Api\Mobile\TaskController;
+use App\Http\Controllers\Api\Mobile\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('mobile')->group(function () {
@@ -48,6 +50,13 @@ Route::prefix('mobile')->group(function () {
         Route::post('tasks/{task}/status', [TaskController::class, 'changeStatus']);
 
         Route::get('projects', [ProjectController::class, 'index']);
+
+        Route::get('dashboard', [DashboardController::class, 'summary']);
+
+        Route::get('users', [UserController::class, 'index']);
+        Route::get('users/meta', [UserController::class, 'meta']);
+        Route::post('users', [UserController::class, 'store']);
+        Route::post('users/{user}/impersonate', [UserController::class, 'impersonate']);
 
         Route::get('invites', [MobileInviteController::class, 'index']);
         Route::post('invites', [MobileInviteController::class, 'store']);

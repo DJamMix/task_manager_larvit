@@ -14,6 +14,10 @@ export function GetConfig() {
   return window['go']['main']['App']['GetConfig']();
 }
 
+export function NotifySystem(arg1, arg2) {
+  return window['go']['main']['App']['NotifySystem'](arg1, arg2);
+}
+
 export function OpenExternal(arg1) {
   return window['go']['main']['App']['OpenExternal'](arg1);
 }
@@ -24,6 +28,10 @@ export function ProxyHandler() {
 
 export function SaveSession(arg1, arg2) {
   return window['go']['main']['App']['SaveSession'](arg1, arg2);
+}
+
+export function SetWindowTitle(arg1) {
+  return window['go']['main']['App']['SetWindowTitle'](arg1);
 }
 
 export function UpdateSettings(arg1, arg2, arg3, arg4) {

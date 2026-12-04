@@ -91,6 +91,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
   const recordChunksRef = useRef<BlobPart[]>([]);
   const sinceIdRef = useRef<number>(0);
   const lastTypingSentRef = useRef<number>(0);
+  const prevChatsStateRef = useRef<Map<number, { unread: number; lastId: number }> | null>(null);
 
   const scrollToBottom = useCallback((smooth = true) => {
     const el = feedRef.current;
@@ -158,6 +159,26 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
         const res = await api<PollResponse>(`/chats/poll?${q.toString()}`);
 
         if (res.chats) {
+          const prevMap = prevChatsStateRef.current;
+          if (prevMap) {
+            for (const c of res.chats) {
+              const prev = prevMap.get(c.id);
+              const isNewUnread =
+                !c.muted &&
+                prev &&
+                (c.unread > prev.unread || (c.id !== activeChatId && c.last_id > prev.lastId && c.unread > 0));
+              if (isNewUnread) {
+                playNotificationSound();
+                notifyDesktop(c.title, c.preview || 'Новое сообщение');
+              }
+            }
+          }
+          const nextMap = new Map<number, { unread: number; lastId: number }>();
+          for (const c of res.chats) {
+            nextMap.set(c.id, { unread: c.unread || 0, lastId: c.last_id || 0 });
+          }
+          prevChatsStateRef.current = nextMap;
+
           setChats(res.chats);
           const total = res.chats.reduce((acc, c) => acc + (c.unread || 0), 0);
           onUnreadChange(total);

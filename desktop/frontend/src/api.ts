@@ -253,14 +253,17 @@ export function playNotificationSound(): void {
 
 export function notifyDesktop(title: string, body: string): void {
   if (!currentConfig.notifications_enabled) return;
+  if ('Notification' in window) {
+    if (Notification.permission === 'granted') {
+      new Notification(title, { body });
+      return;
+    }
+    if (Notification.permission === 'default') {
+      void Notification.requestPermission();
+    }
+  }
   if (window.go?.main?.App?.NotifySystem) {
     void window.go.main.App.NotifySystem(title, body);
-    return;
-  }
-  if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification(title, { body });
-  } else if ('Notification' in window && Notification.permission === 'default') {
-    void Notification.requestPermission();
   }
 }
 

@@ -9,11 +9,15 @@ export function DownloadFile(arg1:string,arg2:string):Promise<string>;
 
 export function GetConfig():Promise<main.AppConfig>;
 
+export function NotifySystem(arg1:string,arg2:string):Promise<void>;
+
 export function OpenExternal(arg1:string):Promise<void>;
 
 export function ProxyHandler():Promise<http.Handler>;
 
 export function SaveSession(arg1:string,arg2:string):Promise<void>;
+
+export function SetWindowTitle(arg1:string):Promise<void>;
 
 export function UpdateSettings(arg1:string,arg2:string,arg3:boolean,arg4:boolean):Promise<main.AppConfig>;
 

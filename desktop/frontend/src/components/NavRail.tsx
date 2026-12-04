@@ -2,17 +2,18 @@ import React from 'react';
 import {
   CheckSquare,
   FolderKanban,
+  LayoutDashboard,
   MessageSquare,
   Moon,
   Settings,
+  Shield,
   Sun,
-  UserPlus,
 } from 'lucide-react';
 import type { Capabilities, User } from '../types';
 import { Avatar } from './Avatar';
 import { BrandLogo } from './BrandLogo';
 
-export type NavTab = 'chats' | 'tasks' | 'projects' | 'invites';
+export type NavTab = 'dashboard' | 'chats' | 'tasks' | 'projects' | 'admin';
 
 type NavRailProps = {
   activeTab: NavTab;
@@ -40,6 +41,18 @@ export const NavRail: React.FC<NavRailProps> = ({
       <div style={{ marginBottom: 10 }} title="CrewDev TaskManager">
         <BrandLogo size={40} />
       </div>
+
+      {!capabilities.is_guest_chat && (
+        <button
+          type="button"
+          className={`rail-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+          onClick={() => onSelectTab('dashboard')}
+          title="Дашборд"
+        >
+          <LayoutDashboard size={21} />
+          <span>Обзор</span>
+        </button>
+      )}
 
       <button
         type="button"
@@ -81,12 +94,12 @@ export const NavRail: React.FC<NavRailProps> = ({
       {capabilities.can_manage_invites && (
         <button
           type="button"
-          className={`rail-item ${activeTab === 'invites' ? 'active' : ''}`}
-          onClick={() => onSelectTab('invites')}
-          title="Приглашения (Ctrl+4)"
+          className={`rail-item ${activeTab === 'admin' ? 'active' : ''}`}
+          onClick={() => onSelectTab('admin')}
+          title="Администрирование и гости (Ctrl+4)"
         >
-          <UserPlus size={21} />
-          <span>Гости</span>
+          <Shield size={21} />
+          <span>Админ</span>
         </button>
       )}
 
