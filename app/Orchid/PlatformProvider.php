@@ -32,6 +32,11 @@ class PlatformProvider extends OrchidServiceProvider
      */
     public function menu(): array
     {
+        $user = auth()->user();
+        $isEmployeeBoard = (bool) ($user?->hasAccess('platform.systems.my_tasks')
+            && ! $user?->hasAccess('platform.systems.tasks'));
+        $isAdminBoard = (bool) $user?->hasAccess('platform.systems.tasks');
+
         return [
             Menu::make(__('adminpanel.MyTasks'))
                 ->icon('bs.journal-bookmark')
@@ -45,6 +50,11 @@ class PlatformProvider extends OrchidServiceProvider
                 ->permission('platform.systems.my_tasks')
                 ->badge(fn () => $this->inboxBadgeCount()),
 
+            Menu::make('Доски')
+                ->icon('bs.columns-gap')
+                ->route('platform.systems.boards')
+                ->canSee($isEmployeeBoard),
+
             Menu::make('Чаты')
                 ->icon('bs.chat-dots')
                 ->route('platform.systems.chats')
@@ -56,7 +66,7 @@ class PlatformProvider extends OrchidServiceProvider
                 ->icon('bs.eye')
                 ->route('platform.systems.contact.tasks')
                 ->permission('platform.systems.contact.tasks')
-                ->canSee((bool) auth()->user()?->isClientContact())
+                ->canSee((bool) $user?->isClientContact())
                 ->title('Контакт клиента')
                 ->divider(),
 
@@ -78,6 +88,17 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.systems.roles')
                 ->permission('platform.systems.roles'),
 
+            Menu::make('Боты')
+                ->icon('bs.robot')
+                ->route('platform.systems.bots')
+                ->permission('platform.systems.bots'),
+
+            Menu::make('Bot API')
+                ->icon('bs.book')
+                ->route('platform.systems.bots.docs')
+                ->permission('platform.systems.bots')
+                ->divider(),
+
             Menu::make(__('adminpanel.Acts'))
                 ->icon('bs.journal-text')
                 ->route('platform.systems.acts')
@@ -86,6 +107,23 @@ class PlatformProvider extends OrchidServiceProvider
             Menu::make(__('adminpanel.Tasks'))
                 ->icon('bs.card-checklist')
                 ->route('platform.systems.tasks')
+                ->permission('platform.systems.tasks')
+                ->title('Трекер'),
+
+            Menu::make('Доски')
+                ->icon('bs.columns-gap')
+                ->route('platform.systems.boards')
+                ->permission('platform.systems.tasks')
+                ->canSee($isAdminBoard),
+
+            Menu::make('Спринты')
+                ->icon('bs.lightning-charge')
+                ->route('platform.systems.sprints')
+                ->permission('platform.systems.tasks'),
+
+            Menu::make('Workflow')
+                ->icon('bs.diagram-3')
+                ->route('platform.systems.workflow')
                 ->permission('platform.systems.tasks'),
 
             Menu::make(__('adminpanel.Projects'))
@@ -113,11 +151,14 @@ class PlatformProvider extends OrchidServiceProvider
         }
 
         $userId = auth()->id();
-        $count = \App\Models\Task::where('executor_id', $userId)
-            ->whereIn('status', ['new', 'estimation'])
-            ->count();
 
-        return $count > 0 ? $count : null;
+        return \Illuminate\Support\Facades\Cache::remember("menu.inbox_badge.{$userId}", 30, function () use ($userId) {
+            $count = \App\Models\Task::where('executor_id', $userId)
+                ->whereIn('status', ['new', 'estimation'])
+                ->count();
+
+            return $count > 0 ? $count : null;
+        });
     }
 
     private function chatsBadgeCount(): ?int
@@ -126,27 +167,29 @@ class PlatformProvider extends OrchidServiceProvider
             return null;
         }
 
-        try {
-            $userId = auth()->id();
+        $userId = auth()->id();
 
-            return \App\Models\ChatMessage::query()
-                ->whereIn('chat_id', function ($q) use ($userId) {
-                    $q->select('chat_id')
-                        ->from('chat_user')
-                        ->where('user_id', $userId)
-                        ->where(function ($qq) {
-                            $qq->whereNull('is_muted')->orWhere('is_muted', false);
-                        });
-                })
-                ->where('user_id', '!=', $userId)
-                ->whereRaw('created_at > COALESCE(
-                    (SELECT last_read_at FROM chat_user WHERE chat_user.chat_id = chat_messages.chat_id AND chat_user.user_id = ?),
-                    "1970-01-01"
-                )', [$userId])
-                ->count() ?: null;
-        } catch (\Throwable) {
-            return null;
-        }
+        return \Illuminate\Support\Facades\Cache::remember("menu.chats_badge.{$userId}", 30, function () use ($userId) {
+            try {
+                return \App\Models\ChatMessage::query()
+                    ->whereIn('chat_id', function ($q) use ($userId) {
+                        $q->select('chat_id')
+                            ->from('chat_user')
+                            ->where('user_id', $userId)
+                            ->where(function ($qq) {
+                                $qq->whereNull('is_muted')->orWhere('is_muted', false);
+                            });
+                    })
+                    ->where('user_id', '!=', $userId)
+                    ->whereRaw('created_at > COALESCE(
+                        (SELECT last_read_at FROM chat_user WHERE chat_user.chat_id = chat_messages.chat_id AND chat_user.user_id = ?),
+                        "1970-01-01"
+                    )', [$userId])
+                    ->count() ?: null;
+            } catch (\Throwable) {
+                return null;
+            }
+        });
     }
 
     /**
@@ -172,7 +215,8 @@ class PlatformProvider extends OrchidServiceProvider
                 ->addPermission('platform.systems.my_tasks', 'Мои задачи / входящие / время')
                 ->addPermission('platform.systems.chats', 'Чаты (участие)')
                 ->addPermission('platform.systems.chats.create', 'Чаты (создание групп)')
-                ->addPermission('platform.systems.chats.clients', 'Чаты с клиентами (личные)'),
+                ->addPermission('platform.systems.chats.clients', 'Чаты с клиентами (личные)')
+                ->addPermission('platform.systems.bots', 'Боты мессенджера (создание и API)'),
 
             ItemPermission::group('Клиент / Заказчик')
                 ->addPermission('platform.systems.client.projects', 'Мои проекты')

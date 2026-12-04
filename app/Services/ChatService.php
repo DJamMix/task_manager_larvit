@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Bot;
 use App\Models\Chat;
 use App\Models\ChatMessage;
 use App\Models\ChatMessageHide;
@@ -23,16 +24,33 @@ class ChatService
         private readonly DashboardNotifier $notifier,
     ) {}
 
-    /** Участники чатов: сотрудники + клиентские контакты */
-    public function chatMemberOptions(?int $exceptId = null): array
+    /** Участники чатов: сотрудники + клиентские контакты (+ боты для админов) */
+    public function chatMemberOptions(?int $exceptId = null, bool $includeBots = false): array
     {
-        return User::query()
+        $humans = User::query()
+            ->where(fn ($q) => $q->where('is_bot', false)->orWhereNull('is_bot'))
             ->whereHas('roles', fn ($q) => $q->whereIn('slug', RoleCatalog::CHAT_MEMBER_SLUGS))
             ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
             ->orderBy('name')
             ->get()
-            ->mapWithKeys(fn (User $u) => [$u->id => $u->displayName()])
-            ->all();
+            ->mapWithKeys(fn (User $u) => [$u->id => $u->displayName()]);
+
+        if (! $includeBots) {
+            return $humans->all();
+        }
+
+        $bots = User::query()
+            ->where('is_bot', true)
+            ->with('bot')
+            ->whereHas('bot', fn ($q) => $q->where('is_active', true)->where('can_join_groups', true))
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn (User $u) => [
+                $u->id => '[бот] '.$u->name.($u->bot?->username ? ' (@'.$u->bot->username.')' : ''),
+            ]);
+
+        return $humans->union($bots)->all();
     }
 
     /**
@@ -48,6 +66,7 @@ class ChatService
         if ($actor->isClientAccount()) {
             return User::query()
                 ->whereKeyNot($exceptId)
+                ->where(fn ($q) => $q->where('is_bot', false)->orWhereNull('is_bot'))
                 ->whereHas('roles', fn ($q) => $q->whereIn('slug', RoleCatalog::STAFF_SLUGS))
                 ->get()
                 ->filter(fn (User $u) => $u->hasAccess('platform.systems.chats.clients'))
@@ -57,12 +76,13 @@ class ChatService
         }
 
         if ($this->canChatWithClients($actor)) {
-            return $this->chatMemberOptions($exceptId);
+            return $this->chatMemberOptions($exceptId, false);
         }
 
         // Обычный сотрудник — только коллеги
         return User::query()
             ->whereKeyNot($exceptId)
+            ->where(fn ($q) => $q->where('is_bot', false)->orWhereNull('is_bot'))
             ->whereHas('roles', fn ($q) => $q->whereIn('slug', RoleCatalog::STAFF_SLUGS))
             ->orderBy('name')
             ->get()
@@ -197,6 +217,10 @@ class ChatService
     /** Личный чат с клиентом — писать может только staff с chats.clients (и сам клиент). */
     public function assertCanWriteInChat(Chat $chat, User $actor): void
     {
+        if ($actor->is_bot) {
+            return;
+        }
+
         if ($chat->type !== 'direct') {
             return;
         }
@@ -322,7 +346,7 @@ class ChatService
             ->where('chat_id', $source->id)
             ->whereIn('id', $ids)
             ->where('is_system', false)
-            ->with('attachment')
+            ->with(['attachment', 'user', 'forwardedFromUser'])
             ->orderBy('id')
             ->get();
 
@@ -332,14 +356,20 @@ class ChatService
 
         DB::transaction(function () use ($messages, $source, $target, $actor) {
             foreach ($messages as $original) {
+                // Цепочка как в Telegram: сохраняем первого автора, а не промежуточного пересыльщика
+                $originUserId = (int) ($original->forwarded_from_user_id ?: $original->user_id);
+                $originMessageId = (int) ($original->forwarded_from_message_id ?: $original->id);
+                $originChatId = (int) ($original->forwarded_from_chat_id ?: $source->id);
+
                 $forwarded = $target->messages()->create([
                     'user_id' => $actor->id,
                     'text' => $original->text,
                     'plain_text' => $original->plain_text,
                     'task_id' => $original->task_id,
                     'is_system' => false,
-                    'forwarded_from_message_id' => $original->id,
-                    'forwarded_from_chat_id' => $source->id,
+                    'forwarded_from_message_id' => $originMessageId,
+                    'forwarded_from_chat_id' => $originChatId,
+                    'forwarded_from_user_id' => $originUserId ?: null,
                 ]);
 
                 $forwarded->attachment()->sync($original->attachment->pluck('id')->all());
@@ -373,17 +403,28 @@ class ChatService
                 ->where('chat_id', $chat->id)
                 ->where('is_system', false)
                 ->whereNotNull('plain_text')
+                ->with('user')
                 ->orderByDesc('id')
-                ->get(['id', 'plain_text', 'created_at']);
+                ->get(['id', 'user_id', 'plain_text', 'created_at']);
 
             foreach ($messages as $message) {
                 preg_match_all('~https?://[^\s<>"\']+~iu', (string) $message->plain_text, $matches);
                 foreach ($matches[0] ?? [] as $url) {
+                    $clean = rtrim($url, '.,;:!?)]}');
+                    $host = parse_url($clean, PHP_URL_HOST) ?: '';
+                    $host = preg_replace('/^www\./i', '', (string) $host);
+                    $path = (string) (parse_url($clean, PHP_URL_PATH) ?: '');
                     $items[] = [
                         'id' => (int) $message->id,
-                        'url' => rtrim($url, '.,;:!?)]}'),
-                        'text' => \Illuminate\Support\Str::limit((string) $message->plain_text, 120),
+                        'message_id' => (int) $message->id,
+                        'url' => $clean,
+                        'domain' => $host,
+                        'path' => $path === '/' ? '' : \Illuminate\Support\Str::limit($path, 48),
+                        'title' => $host !== '' ? $host : $clean,
+                        'text' => \Illuminate\Support\Str::limit(trim((string) $message->plain_text), 140),
+                        'author' => (string) ($message->user?->displayName() ?? 'Участник'),
                         'created_at' => $message->created_at?->format('d.m.Y H:i'),
+                        'created_ts' => $message->created_at?->timestamp,
                     ];
                 }
             }
@@ -396,7 +437,7 @@ class ChatService
         $messages = ChatMessage::query()
             ->where('chat_id', $chat->id)
             ->where('is_system', false)
-            ->with('attachment')
+            ->with(['attachment', 'user'])
             ->orderByDesc('id')
             ->get();
         $items = [];
@@ -407,27 +448,47 @@ class ChatService
                 $extension = strtolower((string) ($file->extension ?? pathinfo((string) $file->original_name, PATHINFO_EXTENSION)));
                 $group = strtolower((string) ($file->group ?? ''));
                 $isVoice = $group === 'voice'
-                    || str_starts_with($mime, 'audio/')
-                    || in_array($extension, ['webm', 'ogg', 'oga', 'mp3', 'm4a', 'wav', 'aac', 'opus'], true)
-                    || str_starts_with(strtolower((string) $file->original_name), 'voice.');
+                    || str_starts_with(strtolower((string) $file->original_name), 'voice.')
+                    || (
+                        ! str_starts_with($mime, 'video/')
+                        && (
+                            str_starts_with($mime, 'audio/')
+                            || in_array($extension, ['ogg', 'oga', 'mp3', 'm4a', 'wav', 'aac', 'opus'], true)
+                        )
+                    );
                 $isImage = str_starts_with($mime, 'image/')
                     || in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'], true);
+                $isVideo = ! $isVoice && (
+                    str_starts_with($mime, 'video/')
+                    || in_array($extension, ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v'], true)
+                );
 
                 if ($isVoice) {
                     continue;
                 }
 
-                if (($tab === 'media') !== $isImage) {
+                if ($tab === 'media') {
+                    if (! $isImage && ! $isVideo) {
+                        continue;
+                    }
+                } elseif ($isImage || $isVideo) {
                     continue;
                 }
 
+                $size = (int) ($file->size ?? 0);
                 $items[] = [
                     'id' => (int) $file->id,
                     'message_id' => (int) $message->id,
                     'name' => (string) $file->original_name,
+                    'ext' => $extension !== '' ? strtoupper($extension) : 'FILE',
+                    'mime' => $mime,
+                    'size' => $size,
+                    'size_label' => $this->formatBytes($size),
                     'url' => route('platform.task.attachment.download', ['attachment' => $file, 'inline' => 1]),
                     'download_url' => route('platform.task.attachment.download', $file),
+                    'author' => (string) ($message->user?->displayName() ?? 'Участник'),
                     'created_at' => $message->created_at?->format('d.m.Y H:i'),
+                    'created_ts' => $message->created_at?->timestamp,
                 ];
             }
         }
@@ -437,6 +498,20 @@ class ChatService
         return ['items' => $slice, 'page' => $page, 'has_more' => count($items) > $offset + $perPage];
     }
 
+    private function formatBytes(int $bytes): string
+    {
+        if ($bytes <= 0) {
+            return '';
+        }
+        $units = ['Б', 'КБ', 'МБ', 'ГБ'];
+        $pow = (int) floor(log($bytes, 1024));
+        $pow = max(0, min($pow, count($units) - 1));
+        $value = $bytes / (1024 ** $pow);
+
+        return rtrim(rtrim(number_format($value, $pow > 0 ? 1 : 0, '.', ' '), '0'), '.')
+            . ' ' . $units[$pow];
+    }
+
     public function pollState(User $user, ?int $sinceMessageId = null, ?int $activeChatId = null): array
     {
         $this->touchPresence($user);
@@ -444,11 +519,11 @@ class ChatService
         $active = null;
         if ($activeChatId) {
             $active = Chat::query()->with('members')->find($activeChatId);
-            if ($active && $active->isMember($user->id)) {
-                $this->markRead($active, $user);
-            } else {
+            if (!$active || !$active->isMember($user->id)) {
                 $active = null;
             }
+            // Не помечаем прочитанным здесь — только когда сообщения реально на экране
+            // (IntersectionObserver / mark-read endpoint), как в Telegram.
         }
 
         $chats = $this->chatsFor($user);
@@ -500,12 +575,25 @@ class ChatService
                 $peerId = $chat->type === 'direct'
                     ? $chat->otherMember($user->id)?->id
                     : null;
+                $latest = $chat->latestMessage;
+                $preview = trim((string) ($latest?->plain_text ?? ''));
+                if ($preview === '') {
+                    $preview = $latest ? 'Вложение' : 'Нет сообщений';
+                } elseif ($chat->type !== 'direct' && $latest?->user) {
+                    $who = $latest->user->id === $user->id
+                        ? 'Вы'
+                        : ($latest->user->displayName() ?: 'Участник');
+                    $preview = $who . ': ' . $preview;
+                } elseif ($latest && (int) $latest->user_id === (int) $user->id) {
+                    $preview = 'Вы: ' . $preview;
+                }
 
                 return [
                     'id' => (int) $chat->id,
                     'unread' => (int) ($chat->unread_count ?? 0),
-                    'last_id' => $chat->latestMessage?->id ? (int) $chat->latestMessage->id : null,
-                    'preview' => \Illuminate\Support\Str::limit($chat->latestMessage?->plain_text ?? '', 48),
+                    'last_id' => $latest?->id ? (int) $latest->id : null,
+                    'preview' => \Illuminate\Support\Str::limit($preview, 64),
+                    'time' => $this->formatChatListTime($latest?->created_at),
                     'muted' => (bool) $chat->is_muted,
                     'pinned' => (bool) $chat->is_pinned,
                     'peer_id' => $peerId ? (int) $peerId : null,
@@ -755,7 +843,7 @@ class ChatService
             ->where('chat_id', $chat->id)
             ->visibleTo($user)
             ->where('id', '>', $sinceMessageId)
-            ->with(['user', 'parent.user' => fn ($q) => $q->withTrashed(), 'task', 'attachment'])
+            ->with(['user', 'parent.user' => fn ($q) => $q->withTrashed(), 'task', 'attachment', 'forwardedFromUser'])
             ->orderBy('id')
             ->limit(50)
             ->get();
@@ -769,7 +857,7 @@ class ChatService
     /**
      * Последние N сообщений (или окно вокруг focusMessageId для перехода из поиска).
      *
-     * @return array{messages: \Illuminate\Support\Collection, has_more: bool, oldest_id: int|null}
+     * @return array{messages: \Illuminate\Support\Collection, has_more: bool, oldest_id: int|null, has_more_newer: bool, newest_id: int|null}
      */
     public function feedForChat(Chat $chat, User $viewer, ?int $focusMessageId = null, int $limit = 40): array
     {
@@ -778,7 +866,7 @@ class ChatService
             abort(403);
         }
 
-        $with = ['user', 'parent' => fn ($q) => $q->withTrashed()->with('user'), 'task', 'attachment'];
+        $with = ['user', 'parent' => fn ($q) => $q->withTrashed()->with('user'), 'task', 'attachment', 'forwardedFromUser'];
         $limit = max(10, min(100, $limit));
 
         if ($focusMessageId) {
@@ -800,25 +888,32 @@ class ChatService
                     ->sortBy('id')
                     ->values();
 
+                // Не грузим всю непрочитанную историю сразу — догрузим при скролле вниз
                 $after = ChatMessage::query()
                     ->where('chat_id', $chat->id)
                     ->visibleTo($viewer)
                     ->where('id', '>', $focus->id)
                     ->with($with)
                     ->orderBy('id')
-                    ->limit(20)
+                    ->limit($limit)
                     ->get();
 
                 $messages = $before->concat($after)->unique('id')->sortBy('id')->values();
                 $oldestId = $messages->first()?->id ? (int) $messages->first()->id : null;
+                $newestId = $messages->last()?->id ? (int) $messages->last()->id : null;
                 $hasMore = $oldestId
                     ? ChatMessage::query()->where('chat_id', $chat->id)->visibleTo($viewer)->where('id', '<', $oldestId)->exists()
+                    : false;
+                $hasMoreNewer = $newestId
+                    ? ChatMessage::query()->where('chat_id', $chat->id)->visibleTo($viewer)->where('id', '>', $newestId)->exists()
                     : false;
 
                 return [
                     'messages' => $messages,
                     'has_more' => $hasMore,
                     'oldest_id' => $oldestId,
+                    'has_more_newer' => $hasMoreNewer,
+                    'newest_id' => $newestId,
                 ];
             }
         }
@@ -834,21 +929,27 @@ class ChatService
             ->values();
 
         $oldestId = $messages->first()?->id ? (int) $messages->first()->id : null;
+        $newestId = $messages->last()?->id ? (int) $messages->last()->id : null;
         $hasMore = $oldestId
             ? ChatMessage::query()->where('chat_id', $chat->id)->visibleTo($viewer)->where('id', '<', $oldestId)->exists()
+            : false;
+        $hasMoreNewer = $newestId
+            ? ChatMessage::query()->where('chat_id', $chat->id)->visibleTo($viewer)->where('id', '>', $newestId)->exists()
             : false;
 
         return [
             'messages' => $messages,
             'has_more' => $hasMore,
             'oldest_id' => $oldestId,
+            'has_more_newer' => $hasMoreNewer,
+            'newest_id' => $newestId,
         ];
     }
 
     /**
      * Более старые сообщения для бесконечного скролла вверх.
      *
-     * @return array{messages: list<array>, has_more: bool, oldest_id: int|null}
+     * @return array{messages: list<array>, has_more: bool, oldest_id: int|null, has_more_newer?: bool, newest_id?: int|null}
      */
     public function historyPayload(User $user, Chat $chat, int $beforeId, int $limit = 40): array
     {
@@ -862,7 +963,7 @@ class ChatService
             ->where('chat_id', $chat->id)
             ->visibleTo($user)
             ->where('id', '<', $beforeId)
-            ->with(['user', 'parent' => fn ($q) => $q->withTrashed()->with('user'), 'task', 'attachment'])
+            ->with(['user', 'parent' => fn ($q) => $q->withTrashed()->with('user'), 'task', 'attachment', 'forwardedFromUser'])
             ->orderByDesc('id')
             ->limit($limit)
             ->get()
@@ -885,12 +986,50 @@ class ChatService
     }
 
     /**
+     * Более новые сообщения для бесконечного скролла вниз (после прыжка к непрочитанным).
+     *
+     * @return array{messages: list<array>, has_more_newer: bool, newest_id: int|null}
+     */
+    public function newerPayload(User $user, Chat $chat, int $afterId, int $limit = 40): array
+    {
+        $chat->loadMissing('members');
+        if (!$chat->isMember($user->id)) {
+            abort(403);
+        }
+
+        $limit = max(10, min(100, $limit));
+        $batch = ChatMessage::query()
+            ->where('chat_id', $chat->id)
+            ->visibleTo($user)
+            ->where('id', '>', $afterId)
+            ->with(['user', 'parent' => fn ($q) => $q->withTrashed()->with('user'), 'task', 'attachment', 'forwardedFromUser'])
+            ->orderBy('id')
+            ->limit($limit)
+            ->get()
+            ->values();
+
+        $newestId = $batch->last()?->id ? (int) $batch->last()->id : $afterId;
+        $hasMoreNewer = $newestId
+            ? ChatMessage::query()->where('chat_id', $chat->id)->visibleTo($user)->where('id', '>', $newestId)->exists()
+            : false;
+
+        return [
+            'messages' => $batch
+                ->map(fn (ChatMessage $message) => $this->renderMessagePayload($chat, $message, $user))
+                ->values()
+                ->all(),
+            'has_more_newer' => $hasMoreNewer,
+            'newest_id' => $newestId,
+        ];
+    }
+
+    /**
      * @return array{id: int, html: string, preview: string}
      */
     public function renderMessagePayload(Chat $chat, ChatMessage $message, User $viewer): array
     {
         $chat->loadMissing('members');
-        $message->loadMissing(['user', 'parent.user', 'task', 'attachment']);
+        $message->loadMissing(['user', 'parent.user', 'task', 'attachment', 'forwardedFromUser']);
 
         return [
             'id' => (int) $message->id,
@@ -972,19 +1111,44 @@ class ChatService
         return $next;
     }
 
-    public function updateChat(Chat $chat, User $actor, array $data): Chat
+    /** Время в списке чатов как в Telegram. */
+    public function formatChatListTime(mixed $at): string
     {
-        if ($chat->type === 'direct') {
-            abort(422, 'Личный чат нельзя редактировать');
+        if (!$at) {
+            return '';
         }
 
-        if (!$chat->isOwner($actor->id) && !$actor->hasAccess('platform.systems.chats.create')) {
-            abort(403);
+        try {
+            $dt = \Illuminate\Support\Carbon::parse($at)->timezone(config('app.timezone'));
+        } catch (\Throwable) {
+            return '';
         }
+
+        if ($dt->isToday()) {
+            return $dt->format('H:i');
+        }
+        if ($dt->isYesterday()) {
+            return 'вчера';
+        }
+        if ($dt->greaterThan(now()->subDays(6)->startOfDay())) {
+            $map = [1 => 'пн', 2 => 'вт', 3 => 'ср', 4 => 'чт', 5 => 'пт', 6 => 'сб', 7 => 'вс'];
+
+            return $map[(int) $dt->dayOfWeekIso] ?? $dt->format('d.m');
+        }
+        if ((int) $dt->year === (int) now()->year) {
+            return $dt->format('d.m');
+        }
+
+        return $dt->format('d.m.y');
+    }
+
+    public function updateChat(Chat $chat, User $actor, array $data): Chat
+    {
+        $this->assertCanManageGroup($chat, $actor);
 
         $chat->fill([
             'title' => $data['title'] ?? $chat->title,
-            'description' => $data['description'] ?? $chat->description,
+            'description' => array_key_exists('description', $data) ? $data['description'] : $chat->description,
             'avatar_path' => array_key_exists('avatar_path', $data) ? $data['avatar_path'] : $chat->avatar_path,
         ])->save();
 
@@ -993,15 +1157,30 @@ class ChatService
         return $chat->fresh(['members']);
     }
 
-    public function deleteGroup(Chat $chat, User $actor): void
+    public function uploadChatAvatar(Chat $chat, User $actor, \Illuminate\Http\UploadedFile $file): Chat
     {
-        if ($chat->type === 'direct') {
-            abort(422, 'Личный чат нельзя удалить');
+        $this->assertCanManageGroup($chat, $actor);
+
+        $path = $file->store('chat-avatars', 'public');
+        $publicPath = '/storage/'.$path;
+
+        if ($chat->avatar_path && str_starts_with((string) $chat->avatar_path, '/storage/chat-avatars/')) {
+            $relative = preg_replace('#^/storage/#', '', (string) $chat->avatar_path);
+            if ($relative && \Illuminate\Support\Facades\Storage::disk('public')->exists($relative)) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($relative);
+            }
         }
 
-        if (!$chat->isOwner($actor->id) && !$actor->hasAccess('platform.systems.chats.create')) {
-            abort(403);
-        }
+        $chat->avatar_path = $publicPath;
+        $chat->save();
+        $this->postSystem($chat, $actor, "{$actor->displayName()} обновил(а) фото чата");
+
+        return $chat->fresh(['members']);
+    }
+
+    public function deleteGroup(Chat $chat, User $actor): void
+    {
+        $this->assertCanManageGroup($chat, $actor);
 
         DB::transaction(function () use ($chat) {
             $chat->loadMissing(['messages.attachment']);
@@ -1014,6 +1193,115 @@ class ChatService
 
             $chat->delete();
         });
+    }
+
+    /**
+     * @param  list<int>  $memberIds
+     */
+    public function addMembers(Chat $chat, User $actor, array $memberIds): Chat
+    {
+        $this->assertCanManageGroup($chat, $actor);
+
+        $ids = collect($memberIds)
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->filter(fn ($id) => $id > 0 && $this->isChatMemberUserId($id))
+            ->reject(fn ($id) => $chat->isMember($id))
+            ->values();
+
+        $botIds = User::query()->whereIn('id', $ids)->where('is_bot', true)->pluck('id');
+        if ($botIds->isNotEmpty() && ! app(BotService::class)->canAddBotsToChats($actor)) {
+            abort(403, 'Нет права добавлять ботов в чаты');
+        }
+
+        foreach ($ids as $id) {
+            $chat->members()->attach($id, [
+                'role' => 'member',
+                'last_read_at' => now(),
+                'is_muted' => false,
+                'is_pinned' => false,
+            ]);
+        }
+
+        if ($ids->isNotEmpty()) {
+            $names = User::query()->whereIn('id', $ids)->with('bot')->get()
+                ->map(fn (User $u) => $u->displayName())
+                ->filter()
+                ->implode(', ');
+            $this->postSystem(
+                $chat,
+                $actor,
+                $names !== ''
+                    ? "{$actor->displayName()} добавил(а): {$names}"
+                    : "{$actor->displayName()} добавил(а) участников"
+            );
+
+            foreach ($botIds as $botUserId) {
+                $bot = Bot::query()->where('user_id', $botUserId)->first();
+                if ($bot) {
+                    app(BotService::class)->pushUpdate($bot, 'my_chat_member', [
+                        'chat' => app(BotService::class)->chatPayload($chat, $bot->user),
+                        'from' => [
+                            'id' => (int) $actor->id,
+                            'is_bot' => false,
+                            'first_name' => $actor->name,
+                        ],
+                        'new_chat_member' => [
+                            'user' => app(BotService::class)->botUserPayload($bot),
+                            'status' => 'member',
+                        ],
+                    ]);
+                }
+            }
+        }
+
+        return $chat->fresh(['members']);
+    }
+
+    public function removeMember(Chat $chat, User $actor, int $memberId): Chat
+    {
+        $this->assertCanManageGroup($chat, $actor);
+
+        if ($chat->type === 'direct') {
+            abort(422, 'В личном чате состав нельзя менять');
+        }
+
+        $member = $chat->members()->where('users.id', $memberId)->first();
+        if (!$member) {
+            abort(404, 'Участник не найден');
+        }
+        if (($member->pivot->role ?? '') === 'owner' || (int) $memberId === (int) $chat->created_by) {
+            abort(422, 'Владельца нельзя удалить из чата');
+        }
+
+        $chat->members()->detach($memberId);
+        $this->postSystem(
+            $chat,
+            $actor,
+            "{$actor->displayName()} удалил(а) {$member->displayName()} из чата"
+        );
+
+        return $chat->fresh(['members']);
+    }
+
+    public function canManageGroup(Chat $chat, User $actor): bool
+    {
+        if ($chat->type === 'direct') {
+            return false;
+        }
+
+        return $chat->isOwner($actor->id) || $actor->hasAccess('platform.systems.chats.create');
+    }
+
+    protected function assertCanManageGroup(Chat $chat, User $actor): void
+    {
+        if ($chat->type === 'direct') {
+            abort(422, 'Личный чат нельзя редактировать');
+        }
+
+        if (!$this->canManageGroup($chat, $actor)) {
+            abort(403);
+        }
     }
 
     /**
@@ -1094,9 +1382,7 @@ class ChatService
      */
     public function syncMembers(Chat $chat, User $actor, array $memberIds): void
     {
-        if (!$chat->isOwner($actor->id) && !$actor->hasAccess('platform.systems.chats.create')) {
-            abort(403);
-        }
+        $this->assertCanManageGroup($chat, $actor);
 
         if ($chat->type === 'direct') {
             abort(422, 'В личном чате состав нельзя менять');
@@ -1108,6 +1394,15 @@ class ChatService
             ->unique()
             ->filter(fn ($id) => $this->isChatMemberUserId($id))
             ->values();
+
+        // Владелец всегда остаётся
+        $ownerIds = $chat->members()
+            ->wherePivot('role', 'owner')
+            ->pluck('users.id')
+            ->map(fn ($id) => (int) $id)
+            ->push((int) $chat->created_by)
+            ->unique();
+        $ids = $ids->merge($ownerIds)->unique()->values();
 
         $sync = [];
         foreach ($ids as $id) {
@@ -1302,6 +1597,12 @@ class ChatService
         $this->markRead($chat, $actor);
         $this->notifyMembers($chat, $actor, $message, $mentions->all());
 
+        try {
+            app(BotService::class)->dispatchMessageToBots($chat, $message, $actor);
+        } catch (\Throwable) {
+            // боты не должны ломать отправку сообщений
+        }
+
         return $message;
     }
 
@@ -1336,11 +1637,67 @@ class ChatService
         return $ids->unique()->values();
     }
 
-    public function markRead(Chat $chat, User $user): void
+    public function markRead(Chat $chat, User $user, ?\Carbon\CarbonInterface $at = null): void
     {
+        if (!$chat->isMember($user->id)) {
+            return;
+        }
+
+        $at = $at ?: now();
+        $current = $chat->members()->where('users.id', $user->id)->first()?->pivot?->last_read_at;
+        // Не откатываем курсор прочтения назад
+        if ($current && $at->lt($current)) {
+            return;
+        }
+
         $chat->members()->updateExistingPivot($user->id, [
-            'last_read_at' => now(),
+            'last_read_at' => $at,
         ]);
+    }
+
+    /**
+     * Пометить прочитанным до конкретного сообщения (включительно), как в Telegram.
+     */
+    public function markReadUpTo(Chat $chat, User $user, int $messageId): void
+    {
+        if (!$chat->isMember($user->id)) {
+            abort(403);
+        }
+
+        $message = ChatMessage::query()
+            ->where('chat_id', $chat->id)
+            ->whereKey($messageId)
+            ->first();
+
+        if (!$message || !$message->created_at) {
+            return;
+        }
+
+        $this->markRead($chat, $user, $message->created_at);
+    }
+
+    /**
+     * Первое непрочитанное чужое сообщение (для divider и скролла).
+     */
+    public function firstUnreadMessageId(Chat $chat, User $user): ?int
+    {
+        if (!$chat->isMember($user->id)) {
+            return null;
+        }
+
+        $lastReadAt = $chat->members->firstWhere('id', $user->id)?->pivot?->last_read_at
+            ?? $chat->members()->where('users.id', $user->id)->first()?->pivot?->last_read_at;
+
+        $id = ChatMessage::query()
+            ->where('chat_id', $chat->id)
+            ->visibleTo($user)
+            ->where('user_id', '!=', $user->id)
+            ->where('is_system', false)
+            ->where('created_at', '>', $lastReadAt ?: '1970-01-01 00:00:00')
+            ->orderBy('id')
+            ->value('id');
+
+        return $id ? (int) $id : null;
     }
 
     private function postSystem(Chat $chat, User $actor, string $text): void
@@ -1358,33 +1715,39 @@ class ChatService
         $preview = \Illuminate\Support\Str::limit($message->plain_text, 140);
         // Только автор + текст. Название чата не дублируем: в личке это имя получателя («это я»).
         $body = "{$actor->displayName()}: {$preview}";
-        $url = route('platform.systems.chats.view', $chat);
+        $url = route('platform.systems.chats.view', $chat) . '?msg=' . (int) $message->id;
+        $meta = [
+            'message_id' => (int) $message->id,
+            'chat_id' => (int) $chat->id,
+        ];
 
         $recipients = $chat->members
             ->reject(fn (User $u) => (int) $u->id === (int) $actor->id)
+            ->reject(fn (User $u) => (bool) $u->is_bot)
             ->reject(fn (User $u) => (bool) ($u->pivot?->is_muted ?? false));
 
         // Упоминания — всегда (даже если чат замьючен), как в Telegram/Bitrix
         if ($mentionIds !== []) {
             $mentioned = $chat->members
                 ->reject(fn (User $u) => (int) $u->id === (int) $actor->id)
+                ->reject(fn (User $u) => (bool) $u->is_bot)
                 ->filter(fn (User $u) => in_array((int) $u->id, $mentionIds, true));
 
             foreach ($mentioned as $user) {
-                $this->notifier->send($user, 'Вас упомянули в чате', $body, $url, Color::INFO);
+                $this->notifier->send($user, 'Вас упомянули в чате', $body, $url, Color::INFO, $meta);
             }
 
             // Остальным незамьюченным — обычное «новое сообщение»
             $mentionedIds = $mentioned->pluck('id')->all();
             foreach ($recipients->reject(fn (User $u) => in_array((int) $u->id, $mentionedIds, true)) as $user) {
-                $this->notifier->send($user, 'Новое сообщение в чате', $body, $url, Color::INFO);
+                $this->notifier->send($user, 'Новое сообщение в чате', $body, $url, Color::INFO, $meta);
             }
 
             return;
         }
 
         foreach ($recipients as $user) {
-            $this->notifier->send($user, 'Новое сообщение в чате', $body, $url, Color::INFO);
+            $this->notifier->send($user, 'Новое сообщение в чате', $body, $url, Color::INFO, $meta);
         }
     }
 
@@ -1436,6 +1799,10 @@ class ChatService
 
         if ($deletedIds !== []) {
             $chat->touch();
+            // Удаление «у всех» — убираем связанные уведомления из колокольчика
+            if ($scope === 'everyone') {
+                $this->notifier->deleteForChatMessages($deletedIds);
+            }
         }
 
         return ['deleted_ids' => $deletedIds, 'scope' => $scope];
@@ -1472,9 +1839,21 @@ class ChatService
 
     private function isChatMemberUserId(int $userId): bool
     {
-        return User::query()
-            ->whereKey($userId)
-            ->whereHas('roles', fn ($q) => $q->whereIn('slug', RoleCatalog::CHAT_MEMBER_SLUGS))
+        $user = User::query()->whereKey($userId)->first();
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->is_bot) {
+            return Bot::query()
+                ->where('user_id', $userId)
+                ->where('is_active', true)
+                ->where('can_join_groups', true)
+                ->exists();
+        }
+
+        return $user->roles()
+            ->whereIn('slug', RoleCatalog::CHAT_MEMBER_SLUGS)
             ->exists();
     }
 }

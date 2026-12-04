@@ -24,14 +24,17 @@ class ChatMessage extends Model
         'mentioned_user_ids',
         'task_id',
         'is_system',
+        'bot_meta',
         'forwarded_from_message_id',
         'forwarded_from_chat_id',
+        'forwarded_from_user_id',
         'deleted_by',
     ];
 
     protected $casts = [
         'text' => 'array',
         'mentioned_user_ids' => 'array',
+        'bot_meta' => 'array',
         'is_system' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -83,6 +86,35 @@ class ChatMessage extends Model
         return $this->belongsTo(Chat::class, 'forwarded_from_chat_id');
     }
 
+    public function forwardedFromUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'forwarded_from_user_id');
+    }
+
+    /**
+     * Автор оригинала для пересланных сообщений (как «Forwarded from» в Telegram).
+     */
+    public function forwardOriginUser(): ?User
+    {
+        if (!$this->forwarded_from_message_id && !$this->forwarded_from_user_id) {
+            return null;
+        }
+
+        if ($this->relationLoaded('forwardedFromUser') && $this->forwardedFromUser) {
+            return $this->forwardedFromUser;
+        }
+
+        if ($this->forwarded_from_user_id) {
+            return $this->forwardedFromUser()->first();
+        }
+
+        $origin = $this->relationLoaded('forwardedFromMessage')
+            ? $this->forwardedFromMessage
+            : $this->forwardedFromMessage()->with('user')->first();
+
+        return $origin?->forwardOriginUser() ?? $origin?->user;
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         return $query->whereDoesntHave(
@@ -109,5 +141,30 @@ class ChatMessage extends Model
         }
 
         return app(MessageHtmlRenderer::class)->render($this->text, $this->plain_text, $labels);
+    }
+
+    public function botReplyMarkup(): ?array
+    {
+        $markup = $this->bot_meta['reply_markup'] ?? null;
+
+        return is_array($markup) ? $markup : null;
+    }
+
+    public function botInlineKeyboard(): array
+    {
+        $rows = $this->botReplyMarkup()['inline_keyboard'] ?? null;
+
+        return is_array($rows) ? $rows : [];
+    }
+
+    public function botReplyKeyboard(): array
+    {
+        $markup = $this->botReplyMarkup();
+        if (! is_array($markup) || ! empty($markup['remove_keyboard'])) {
+            return [];
+        }
+        $rows = $markup['keyboard'] ?? null;
+
+        return is_array($rows) ? $rows : [];
     }
 }

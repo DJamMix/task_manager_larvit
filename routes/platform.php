@@ -215,6 +215,129 @@ Route::screen('tasks/create', TaskEditScreen::class)
         ->parent('platform.systems.tasks')
         ->push(__('project.add'), route('platform.systems.tasks.create')));
 
+// Tracker: boards, sprints, workflow
+Route::screen('boards', \App\Orchid\Screens\Tracker\BoardScreen::class)
+    ->name('platform.systems.boards')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push('Доски', route('platform.systems.boards')));
+
+Route::screen('sprints', \App\Orchid\Screens\Tracker\SprintListScreen::class)
+    ->name('platform.systems.sprints')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push('Спринты', route('platform.systems.sprints')));
+
+Route::screen('workflow', \App\Orchid\Screens\Tracker\WorkflowDesignerScreen::class)
+    ->name('platform.systems.workflow')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push('Workflow', route('platform.systems.workflow')));
+
+Route::post('boards/move', function (
+    \Illuminate\Http\Request $request,
+    \App\Services\WorkflowService $workflows
+) {
+    if (! $request->user()?->hasAccess('platform.systems.tasks')) {
+        abort(403);
+    }
+
+    $data = $request->validate([
+        'task_id' => 'required|integer|exists:tasks,id',
+        'status_id' => 'required|integer|exists:workflow_statuses,id',
+        'order' => 'nullable|array',
+        'order.*' => 'integer',
+    ]);
+
+    $task = \App\Models\Task::query()->findOrFail($data['task_id']);
+
+    try {
+        $workflows->changeStatus($task, $request->user(), (int) $data['status_id']);
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        return response()->json([
+            'message' => collect($e->errors())->flatten()->first() ?: 'Переход запрещён',
+            'errors' => $e->errors(),
+        ], 422);
+    }
+
+    if (! empty($data['order'])) {
+        foreach ($data['order'] as $i => $id) {
+            \App\Models\Task::query()->where('id', $id)->update(['board_sort' => $i]);
+        }
+    }
+
+    return response()->json(['ok' => true]);
+})->name('platform.systems.boards.move');
+
+Route::post('ui/preferences', function (\Illuminate\Http\Request $request) {
+    $user = $request->user();
+    abort_unless($user, 403);
+
+    $data = $request->validate([
+        'sidebar_collapsed' => 'sometimes|boolean',
+    ]);
+
+    try {
+        if (array_key_exists('sidebar_collapsed', $data)) {
+            $user->setUiPreference('sidebar_collapsed', (bool) $data['sidebar_collapsed']);
+        }
+    } catch (\Throwable) {
+        // колонка ui_preferences может ещё не быть смигрирована — localStorage всё равно работает
+    }
+
+    return response()->json(['ok' => true]);
+})->name('platform.ui.preferences');
+
+Route::post('sprints/assign', function (\Illuminate\Http\Request $request) {
+    if (! $request->user()?->hasAccess('platform.systems.tasks')) {
+        abort(403);
+    }
+
+    $data = $request->validate([
+        'task_id' => 'required|integer|exists:tasks,id',
+        'sprint_id' => 'nullable|integer|exists:sprints,id',
+    ]);
+
+    \App\Models\Task::query()->where('id', $data['task_id'])->update([
+        'sprint_id' => $data['sprint_id'] ?? null,
+    ]);
+
+    return response()->json(['ok' => true]);
+})->name('platform.systems.sprints.assign');
+
+Route::post('workflow/save', function (
+    \Illuminate\Http\Request $request,
+    \App\Services\WorkflowService $workflows
+) {
+    if (! $request->user()?->hasAccess('platform.systems.tasks')) {
+        abort(403);
+    }
+
+    $data = $request->validate([
+        'statuses' => 'required|array|min:1',
+        'statuses.*.id' => 'nullable',
+        'statuses.*.name' => 'required|string|max:120',
+        'statuses.*.slug' => 'nullable|string|max:64',
+        'statuses.*.color' => 'nullable|string|max:16',
+        'statuses.*.category' => 'nullable|string|max:32',
+        'statuses.*.sort_order' => 'nullable|integer',
+        'statuses.*.is_initial' => 'nullable|boolean',
+        'statuses.*.is_final' => 'nullable|boolean',
+        'statuses.*.is_active' => 'nullable|boolean',
+        'transitions' => 'nullable|array',
+        'transitions.*.from' => 'required',
+        'transitions.*.to' => 'required',
+        'transitions.*.name' => 'nullable|string|max:120',
+    ]);
+
+    $workflows->saveGraph($data['statuses'], $data['transitions'] ?? []);
+
+    return response()->json([
+        'ok' => true,
+        'graph' => $workflows->graphPayload(),
+    ]);
+})->name('platform.systems.workflow.save');
+
 // Platform > System > Acts
 Route::screen('acts', ActListScreen::class)
     ->name('platform.systems.acts')
@@ -335,6 +458,30 @@ Route::screen('task_queues/create', \App\Orchid\Screens\TaskQueue\TaskQueueEditS
         ->parent('platform.systems.task_queues')
         ->push('Создать', route('platform.systems.task_queues.create')));
 
+Route::screen('bots', \App\Orchid\Screens\Bot\BotListScreen::class)
+    ->name('platform.systems.bots')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push('Боты', route('platform.systems.bots')));
+
+Route::screen('bots/docs', \App\Orchid\Screens\Bot\BotApiDocsScreen::class)
+    ->name('platform.systems.bots.docs')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.systems.bots')
+        ->push('API', route('platform.systems.bots.docs')));
+
+Route::screen('bots/create', \App\Orchid\Screens\Bot\BotEditScreen::class)
+    ->name('platform.systems.bots.create')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.systems.bots')
+        ->push('Создать', route('platform.systems.bots.create')));
+
+Route::screen('bots/{bot}/edit', \App\Orchid\Screens\Bot\BotEditScreen::class)
+    ->name('platform.systems.bots.edit')
+    ->breadcrumbs(fn (Trail $trail, $bot) => $trail
+        ->parent('platform.systems.bots')
+        ->push($bot->name ?? 'Бот', route('platform.systems.bots.edit', $bot)));
+
 Route::screen('my_tasks', MyTasksListScreen::class)
     ->name('platform.systems.my_tasks')
     ->breadcrumbs(fn (Trail $trail) => $trail
@@ -401,10 +548,19 @@ Route::get('chats/{chat}/messages', function (
     abort_unless($chats->canAccessMessenger($request->user()), 403);
 
     $before = $request->integer('before');
-    abort_unless($before > 0, 422, 'before required');
+    $after = $request->integer('after');
+    $limit = $request->integer('limit') ?: 40;
+
+    if ($after > 0) {
+        return response()->json(
+            $chats->newerPayload($request->user(), $chat, $after, $limit)
+        );
+    }
+
+    abort_unless($before > 0, 422, 'before or after required');
 
     return response()->json(
-        $chats->historyPayload($request->user(), $chat, $before, $request->integer('limit') ?: 40)
+        $chats->historyPayload($request->user(), $chat, $before, $limit)
     );
 })->name('platform.systems.chats.messages');
 
@@ -480,6 +636,32 @@ Route::post('chats/{chat}/forward', function (
 
     return response()->json(['ok' => true]);
 })->name('platform.systems.chats.forward');
+
+Route::post('chats/{chat}/read', function (
+    \Illuminate\Http\Request $request,
+    \App\Models\Chat $chat,
+    \App\Services\ChatService $chats
+) {
+    abort_unless($chats->canAccessMessenger($request->user()), 403);
+    abort_unless($chat->isMember($request->user()->id), 403);
+
+    $data = $request->validate([
+        'message_id' => 'nullable|integer',
+        'up_to' => 'nullable|integer',
+    ]);
+
+    $messageId = (int) ($data['up_to'] ?? $data['message_id'] ?? 0);
+    if ($messageId > 0) {
+        $chats->markReadUpTo($chat, $request->user(), $messageId);
+    } else {
+        $chats->markRead($chat, $request->user());
+    }
+
+    return response()->json([
+        'ok' => true,
+        'first_unread_id' => $chats->firstUnreadMessageId($chat->fresh(['members']), $request->user()),
+    ]);
+})->name('platform.systems.chats.read');
 
 Route::post('chats/{chat}/messages/delete', function (
     \Illuminate\Http\Request $request,
@@ -690,6 +872,151 @@ Route::delete('chats/calls/{call}/guest-link', function (
 
     return response()->json(['ok' => true]);
 })->name('platform.systems.chats.calls.guest.revoke');
+
+Route::post('chats/{chat}/settings', function (
+    \Illuminate\Http\Request $request,
+    \App\Models\Chat $chat,
+    \App\Services\ChatService $chats
+) {
+    abort_unless($chats->canAccessMessenger($request->user()), 403);
+    $data = $request->validate([
+        'title' => 'required|string|max:120',
+        'description' => 'nullable|string|max:1000',
+    ]);
+    $updated = $chats->updateChat($chat, $request->user(), $data);
+
+    return response()->json([
+        'ok' => true,
+        'title' => $updated->displayTitle($request->user()->id),
+        'description' => (string) ($updated->description ?? ''),
+        'avatar_url' => $updated->avatarUrl($request->user()->id),
+    ]);
+})->name('platform.systems.chats.settings');
+
+Route::post('chats/{chat}/avatar', function (
+    \Illuminate\Http\Request $request,
+    \App\Models\Chat $chat,
+    \App\Services\ChatService $chats
+) {
+    abort_unless($chats->canAccessMessenger($request->user()), 403);
+    $request->validate([
+        'avatar' => 'required|image|max:5120',
+    ]);
+    $updated = $chats->uploadChatAvatar($chat, $request->user(), $request->file('avatar'));
+
+    return response()->json([
+        'ok' => true,
+        'avatar_url' => $updated->avatarUrl($request->user()->id),
+        'avatar_initials' => $updated->avatarInitials($request->user()->id),
+        'avatar_color' => $updated->avatarColor($request->user()->id),
+    ]);
+})->name('platform.systems.chats.avatar');
+
+Route::post('chats/{chat}/members/add', function (
+    \Illuminate\Http\Request $request,
+    \App\Models\Chat $chat,
+    \App\Services\ChatService $chats
+) {
+    abort_unless($chats->canAccessMessenger($request->user()), 403);
+    $data = $request->validate([
+        'member_ids' => 'required|array|min:1',
+        'member_ids.*' => 'integer',
+    ]);
+    $updated = $chats->addMembers($chat, $request->user(), $data['member_ids']);
+    $presence = $chats->presenceMap($updated->members->pluck('id'));
+
+    return response()->json([
+        'ok' => true,
+        'members' => $updated->members
+            ->sortBy(fn ($u) => mb_strtolower($u->displayName()))
+            ->values()
+            ->map(fn ($u) => [
+                'id' => (int) $u->id,
+                'name' => $u->displayName(),
+                'role' => (string) ($u->pivot->role ?? 'member'),
+                'position' => (string) ($u->is_bot ? 'бот' : ($u->position ?? '')),
+                'is_bot' => (bool) $u->is_bot,
+                'is_owner' => ($u->pivot->role ?? '') === 'owner',
+                'online' => !empty($presence[(int) $u->id]),
+                'avatar_url' => (string) $u->avatarUrl(),
+                'avatar_initials' => (string) $u->avatarInitials(),
+                'avatar_color' => (string) $u->avatarColor(),
+            ]),
+        'count' => $updated->members->count(),
+    ]);
+})->name('platform.systems.chats.members.add');
+
+Route::post('chats/{chat}/bot-callback', function (
+    \Illuminate\Http\Request $request,
+    \App\Models\Chat $chat,
+    \App\Services\ChatService $chats,
+    \App\Services\BotService $bots
+) {
+    abort_unless($chats->canAccessMessenger($request->user()), 403);
+    $data = $request->validate([
+        'message_id' => 'required|integer',
+        'callback_data' => 'required|string|max:64',
+    ]);
+
+    return response()->json($bots->handleInlineCallback(
+        $chat,
+        $request->user(),
+        (int) $data['message_id'],
+        (string) $data['callback_data'],
+    ));
+})->name('platform.systems.chats.bot.callback');
+
+Route::delete('chats/{chat}/members/{user}', function (
+    \Illuminate\Http\Request $request,
+    \App\Models\Chat $chat,
+    \App\Models\User $user,
+    \App\Services\ChatService $chats
+) {
+    abort_unless($chats->canAccessMessenger($request->user()), 403);
+    $updated = $chats->removeMember($chat, $request->user(), (int) $user->id);
+
+    return response()->json([
+        'ok' => true,
+        'removed_id' => (int) $user->id,
+        'count' => $updated->members->count(),
+    ]);
+})->name('platform.systems.chats.members.remove');
+
+Route::delete('chats/{chat}', function (
+    \Illuminate\Http\Request $request,
+    \App\Models\Chat $chat,
+    \App\Services\ChatService $chats
+) {
+    abort_unless($chats->canAccessMessenger($request->user()), 403);
+    $chats->deleteGroup($chat, $request->user());
+
+    return response()->json([
+        'ok' => true,
+        'redirect' => route('platform.systems.chats'),
+    ]);
+})->name('platform.systems.chats.destroy');
+
+Route::post('chats/{chat}/pin', function (
+    \Illuminate\Http\Request $request,
+    \App\Models\Chat $chat,
+    \App\Services\ChatService $chats
+) {
+    abort_unless($chats->canAccessMessenger($request->user()), 403);
+    $pinned = $chats->togglePin($chat, $request->user());
+
+    return response()->json(['ok' => true, 'pinned' => $pinned]);
+})->name('platform.systems.chats.pin');
+
+Route::post('chats/{chat}/mute', function (
+    \Illuminate\Http\Request $request,
+    \App\Models\Chat $chat,
+    \App\Services\ChatService $chats
+) {
+    abort_unless($chats->canAccessMessenger($request->user()), 403);
+    $muted = $chats->toggleMute($chat, $request->user());
+
+    return response()->json(['ok' => true, 'muted' => $muted]);
+})->name('platform.systems.chats.mute');
 
 Route::screen('chats/{chat}', \App\Orchid\Screens\Chat\MessengerScreen::class)
     ->name('platform.systems.chats.view');

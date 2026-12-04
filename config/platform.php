@@ -128,13 +128,14 @@ return [
     'resource' => [
         'stylesheets' => [
             '/css/footer.css',
-            '/css/app-shell.css?v=20260730a',
+            '/css/app-shell.css?v=20260810h',
             '/css/ui-toast.css?v=20260730a',
-            '/css/project-switcher.css',
-            '/css/task-workspace.css?v=20260730p',
+            '/css/project-switcher.css?v=20260810c',
+            '/css/task-workspace.css?v=20260811f',
             '/css/act-composer.css',
         ],
         'scripts'     => [
+            '/js/app-shell.js?v=20260810d',
             '/js/ui-toast.js?v=20260730a',
             '/js/chat-notify.js?v=20260725h',
             '/js/web-push.js?v=20260730j',
@@ -172,8 +173,8 @@ return [
      */
 
     'template' => [
-        'header' => '',
-        'footer' => '',
+        'header' => 'brand.header',
+        'footer' => 'brand.footer',
     ],
 
     /*

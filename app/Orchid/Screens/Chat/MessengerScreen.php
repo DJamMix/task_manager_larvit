@@ -52,32 +52,46 @@ class MessengerScreen extends Screen
                 abort(403);
             }
             $resolved = $routeChat->load(['members']);
-            $chats->markRead($resolved, $user);
         } elseif (is_numeric($routeChat)) {
             $resolved = Chat::query()->findOrFail((int) $routeChat);
             if (!$resolved->isMember($user->id)) {
                 abort(403);
             }
             $resolved->load(['members']);
-            $chats->markRead($resolved, $user);
         }
 
         $focusMessageId = request()->integer('msg') ?: null;
+        $firstUnreadId = null;
+        if ($resolved && !$focusMessageId) {
+            $firstUnreadId = $chats->firstUnreadMessageId($resolved, $user);
+            // Открываем ленту вокруг первого непрочитанного, а не всегда в самом низу
+            if ($firstUnreadId) {
+                $focusMessageId = $firstUnreadId;
+            }
+        }
+
         $feedMeta = $resolved
             ? $chats->feedForChat($resolved, $user, $focusMessageId, 40)
             : ['messages' => collect(), 'has_more' => false, 'oldest_id' => null];
         $messages = $feedMeta['messages'];
 
+        if ($resolved && $firstUnreadId === null) {
+            $firstUnreadId = $chats->firstUnreadMessageId($resolved, $user);
+        }
+
         $mentionUsers = $resolved?->members
             ?->reject(fn ($u) => (int) $u->id === (int) $user->id)
             ->map(fn ($u) => [
                 'id' => (int) $u->id,
-                'name' => $u->name,
+                'name' => $u->displayName() ?: $u->name,
                 'aliases' => array_values(array_unique(array_filter([
                     $u->name,
                     $u->displayName(),
                     $u->email ? strtok($u->email, '@') : null,
                 ]))),
+                'avatar_url' => (string) $u->avatarUrl(),
+                'avatar_initials' => (string) $u->avatarInitials(),
+                'avatar_color' => (string) $u->avatarColor(),
             ])
             ->values()
             ->all() ?? [];
@@ -102,8 +116,7 @@ class MessengerScreen extends Screen
             $pivot = $resolved->members->firstWhere('id', $user->id)?->pivot;
             $isMuted = (bool) ($pivot?->is_muted ?? false);
             $isPinned = (bool) ($pivot?->is_pinned ?? false);
-            $canEditChat = $resolved->type !== 'direct'
-                && ($resolved->isOwner($user->id) || $chats->canCreate($user));
+            $canEditChat = $chats->canManageGroup($resolved, $user);
 
             try {
                 $chats->assertCanWriteInChat($resolved, $user);
@@ -118,15 +131,21 @@ class MessengerScreen extends Screen
             'messages' => $messages,
             'messages_has_more' => (bool) ($feedMeta['has_more'] ?? false),
             'messages_oldest_id' => $feedMeta['oldest_id'] ?? null,
+            'messages_has_more_newer' => (bool) ($feedMeta['has_more_newer'] ?? false),
+            'messages_newest_id' => $feedMeta['newest_id'] ?? null,
             'can_create' => $chats->canCreate($user),
             'can_chat_clients' => $chats->canChatWithClients($user),
             'can_write' => $canWrite,
             'can_edit_chat' => $canEditChat,
-            'member_options' => $chats->chatMemberOptions($user->id),
+            'member_options' => $chats->chatMemberOptions(
+                $user->id,
+                app(\App\Services\BotService::class)->canAddBotsToChats($user)
+            ),
             'direct_options' => $chats->directInterlocutorOptions($user),
             'staff_options' => $chats->directInterlocutorOptions($user),
             'active_chat_id' => $resolved?->id,
             'mention_users' => $mentionUsers,
+            'first_unread_id' => $firstUnreadId,
             'composer_tasks' => $composerTasks,
             'composer_tasks_search_url' => route('platform.systems.chats.tasks'),
             'chat_is_muted' => $isMuted,
@@ -144,6 +163,15 @@ class MessengerScreen extends Screen
             'chats_media_url' => $resolved
                 ? route('platform.systems.chats.media', $resolved)
                 : null,
+            'bot_callback_url' => $resolved
+                ? route('platform.systems.chats.bot.callback', $resolved)
+                : null,
+            'bot_reply_keyboard' => $resolved
+                ? app(\App\Services\BotService::class)->activeReplyKeyboardForChat($resolved)
+                : null,
+            'bot_commands' => $resolved
+                ? app(\App\Services\BotService::class)->commandsForChat($resolved)
+                : [],
             'calls_enabled' => app(\App\Services\CallService::class)->isAvailable(),
             'calls_start_url' => $resolved
                 ? route('platform.systems.chats.calls.start', $resolved)
@@ -185,8 +213,7 @@ class MessengerScreen extends Screen
                 ->class('d-none bx-orchid-modal-toggle');
         }
 
-        if ($this->chat?->exists && $this->chat->type !== 'direct'
-            && ($this->chat->isOwner() || $this->can_create)) {
+        if ($this->chat?->exists && $this->can_edit_chat) {
             $buttons[] = ModalToggle::make('Изменить')
                 ->modal('editChatModal')
                 ->method('saveChat')
