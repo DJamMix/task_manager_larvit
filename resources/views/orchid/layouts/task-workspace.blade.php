@@ -69,7 +69,7 @@
                 </div>
                 <div class="tw-description {{ filled($task->description) ? '' : 'tw-description--empty' }}">
                     @if(filled($task->description))
-                        {!! $task->description !!}
+                        {!! app(\App\Services\HtmlSanitizer::class)->sanitize((string) $task->description) !!}
                     @else
                         <span class="tw-description__placeholder">Описание не заполнено</span>
                     @endif

@@ -233,11 +233,6 @@ class CommentService
 
     private function sanitizeHtml(string $html): string
     {
-        $allowed = '<p><br><br/><b><strong><i><em><u><ul><ol><li><a><span><h1><h2><h3><blockquote><code><pre>';
-        $clean = strip_tags($html, $allowed);
-        $clean = preg_replace('/\son\w+="[^"]*"/i', '', $clean) ?? $clean;
-        $clean = preg_replace("/\son\w+='[^']*'/i", '', $clean) ?? $clean;
-
-        return preg_replace('/javascript:/i', '', $clean) ?? $clean;
+        return app(HtmlSanitizer::class)->sanitize($html);
     }
 }

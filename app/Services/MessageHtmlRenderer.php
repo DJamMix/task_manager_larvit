@@ -125,12 +125,20 @@ final class MessageHtmlRenderer
             $style .= 'text-decoration:line-through;';
         }
         if (isset($attrs['color'])) {
-            $style .= 'color:' . e((string) $attrs['color']) . ';';
+            $color = trim((string) $attrs['color']);
+            if (preg_match('/^(#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)|[a-zA-Z]{3,20})$/', $color)) {
+                $style .= 'color:' . $color . ';';
+            }
         }
         if (isset($attrs['link'])) {
-            $url = e((string) $attrs['link']);
+            $rawUrl = (string) $attrs['link'];
+            if (app(HtmlSanitizer::class)->isSafeUrl($rawUrl, true)) {
+                $url = e($rawUrl);
 
-            return '<a href="' . $url . '" target="_blank" rel="noopener noreferrer">' . $html . '</a>';
+                return '<a href="' . $url . '" target="_blank" rel="noopener noreferrer">' . $html . '</a>';
+            }
+
+            return $html;
         }
 
         return $style !== '' ? '<span style="' . $style . '">' . $html . '</span>' : $html;
@@ -254,11 +262,6 @@ final class MessageHtmlRenderer
 
     private function sanitizeHtml(string $html): string
     {
-        $allowed = '<p><br><br/><b><strong><i><em><u><s><ul><ol><li><a><span><h1><h2><h3><blockquote><code><pre><div>';
-        $clean = strip_tags($html, $allowed);
-        $clean = preg_replace('/\son\w+="[^"]*"/i', '', $clean) ?? $clean;
-        $clean = preg_replace("/\son\w+='[^']*'/i", '', $clean) ?? $clean;
-
-        return preg_replace('/javascript:/i', '', $clean) ?? $clean;
+        return app(HtmlSanitizer::class)->sanitize($html);
     }
 }
