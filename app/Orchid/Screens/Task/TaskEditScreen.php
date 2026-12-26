@@ -2,7 +2,9 @@
 
 namespace App\Orchid\Screens\Task;
 
+use App\CoreLayer\Enums\TaskPriorityEnum;
 use App\CoreLayer\Enums\TaskStatusEnum;
+use App\CoreLayer\Enums\TaskTypeEnum;
 use App\Models\Task;
 use App\Models\TaskLink;
 use App\Orchid\Layouts\Client\ClientTaskFilesLayout;
@@ -15,6 +17,7 @@ use App\Services\WorkflowService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Orchid\Screen\Actions\Button;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Screen;
@@ -131,15 +134,15 @@ class TaskEditScreen extends Screen
                 ->route('platform.systems.tasks');
         }
 
+        $buttons[] = Button::make(__('project.save'))
+            ->icon('bs.check-circle')
+            ->method('save');
+
         $buttons[] = Button::make(__('project.remove.title'))
             ->icon('bs.trash3')
             ->confirm(__('project.remove.warning'))
             ->method('remove')
             ->canSee($this->task->exists);
-
-        $buttons[] = Button::make(__('project.save'))
-            ->icon('bs.check-circle')
-            ->method('save');
 
         return $buttons;
     }
@@ -183,35 +186,69 @@ class TaskEditScreen extends Screen
 
     public function save(Request $request, Task $task)
     {
-        $data = $request->get('task');
+        $rawTask = $request->get('task');
 
-        if (!is_array($data) || $data === []) {
+        if (!is_array($rawTask) || $rawTask === []) {
             Toast::warning('Откройте вкладку «Редактирование», чтобы сохранить карточку задачи');
             return back();
         }
 
-        if (!$task->exists && empty($data['project_id'])) {
+        if (!$task->exists && empty($rawTask['project_id'])) {
             $contextId = app(\App\Services\ProjectContext::class)->id();
             if ($contextId) {
-                $data['project_id'] = $contextId;
+                $rawTask['project_id'] = $contextId;
+                $request->merge(['task' => $rawTask]);
             }
         }
 
+        $validPriorities = array_map(fn (TaskPriorityEnum $p) => $p->value, TaskPriorityEnum::cases());
+        $validTypes = array_map(fn (TaskTypeEnum $t) => $t->value, TaskTypeEnum::cases());
+
+        $rules = [
+            'task.name' => ['required', 'string', 'max:255'],
+            'task.project_id' => ['required', 'integer', 'exists:projects,id'],
+            'task.status' => ['required', 'string', 'max:64'],
+            'task.task_category_id' => ['required', 'integer', 'exists:task_categories,id'],
+            'task.priority' => ['required', 'string', Rule::in($validPriorities)],
+            'task.type_task' => ['required', 'string', Rule::in($validTypes)],
+            'task.executor_id' => ['nullable', 'integer', 'exists:users,id'],
+            'task.estimation_hours' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'task.end_datetime' => ['nullable', 'date'],
+            'task.description' => ['nullable', 'string'],
+            'task.observers_ids' => ['nullable', 'array'],
+            'task.observers_ids.*' => ['integer', 'exists:users,id'],
+        ];
+
+        if (!$task->exists) {
+            $rules['task.queue_id'] = ['required', 'integer', 'exists:task_queues,id'];
+        }
+
+        $validated = $request->validate($rules, [
+            'task.name.required' => 'Укажите наименование задачи',
+            'task.project_id.required' => 'Выберите проект',
+            'task.queue_id.required' => 'Выберите очередь задачи',
+            'task.task_category_id.required' => 'Выберите категорию задачи',
+        ]);
+
+        $data = $validated['task'];
         if (array_key_exists('description', $data) && is_string($data['description'])) {
             $data['description'] = app(InlineImageExtractor::class)->extract($data['description']);
+        }
+        foreach (['executor_id', 'estimation_hours', 'end_datetime'] as $nullableKey) {
+            if (array_key_exists($nullableKey, $data) && $data[$nullableKey] === '') {
+                $data[$nullableKey] = null;
+            }
         }
 
         if (!$task->exists) {
             $data['creator_id'] = $request->user()->id;
-            $queueId = (int) ($data['queue_id'] ?? 0);
-            if ($queueId <= 0) {
-                Toast::error('Выберите очередь задачи');
-                return back();
-            }
-            $queue = \App\Models\TaskQueue::query()->whereKey($queueId)->where('is_active', true)->first();
+            $queue = \App\Models\TaskQueue::query()
+                ->whereKey((int) $data['queue_id'])
+                ->where('is_active', true)
+                ->first();
             if (!$queue) {
-                Toast::error('Очередь не найдена');
-                return back();
+                Toast::error('Очередь не найдена или неактивна');
+                return back()->withInput();
             }
 
             DB::transaction(function () use ($task, $queue, &$data, $request): void {
