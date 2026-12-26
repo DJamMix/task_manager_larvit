@@ -13,8 +13,10 @@ use App\Orchid\Filters\TaskSearchFilter;
 use App\Orchid\Filters\TaskStatusFilter;
 use App\Orchid\Layouts\MyTasks\MyTasksCreateModalLayout;
 use App\Orchid\Layouts\MyTasks\MyTasksListLayout;
+use App\Services\InlineImageExtractor;
 use App\Services\ProjectContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Orchid\Screen\Actions\ModalToggle;
 use Orchid\Screen\Screen;
 use Orchid\Screen\Layouts\Modal;
@@ -176,22 +178,28 @@ class MyTasksListScreen extends Screen
             ->where('is_active', true)
             ->firstOrFail();
 
-        $task->fill($validated['task']);
-        $task->creator_id = auth()->id();
-        $task->executor_id = auth()->id();
-        $task->status = TaskStatusEnum::DRAFT->value;
-        $task->queue_id = $queue->id;
-        $task->queue_number = $queue->allocateNextNumber();
-
-        if ($context->has()) {
-            $task->project_id = $context->id();
-        }
-
-        $task->save();
-
-        $task->attachments()->syncWithoutDetaching(
-            $request->input('task.attachments', [])
+        $validated['task']['description'] = app(InlineImageExtractor::class)->extract(
+            (string) ($validated['task']['description'] ?? '')
         );
+
+        DB::transaction(function () use ($task, $validated, $queue, $context, $request): void {
+            $task->fill($validated['task']);
+            $task->creator_id = auth()->id();
+            $task->executor_id = auth()->id();
+            $task->status = TaskStatusEnum::DRAFT->value;
+            $task->queue_id = $queue->id;
+            $task->queue_number = $queue->allocateNextNumber();
+
+            if ($context->has()) {
+                $task->project_id = $context->id();
+            }
+
+            $task->save();
+
+            $task->attachments()->syncWithoutDetaching(
+                $request->input('task.attachments', [])
+            );
+        });
 
         Toast::info('Задача ' . $task->displayKey() . ' создана');
 

@@ -22,7 +22,9 @@ use Orchid\Screen\Layouts\Modal;
 use Orchid\Screen\Screen;
 use Orchid\Support\Facades\Layout;
 use Orchid\Support\Facades\Toast;
+use App\Services\InlineImageExtractor;
 use App\Services\TaskLogger;
+use Illuminate\Support\Facades\DB;
 
 class ClientListTaskScreen extends Screen
 {
@@ -111,17 +113,23 @@ class ClientListTaskScreen extends Screen
             ->where('is_active', true)
             ->firstOrFail();
 
-        $task->fill($validated['task']);
-        $task->creator_id = auth()->id();
-        $task->project_id = $project->id;
-        $task->queue_id = $queue->id;
-        $task->queue_number = $queue->allocateNextNumber();
-        $task->status = TaskStatusEnum::DRAFT->value;
-        $task->save();
-
-        $task->attachments()->syncWithoutDetaching(
-            $request->input('task.attachments', [])
+        $validated['task']['description'] = app(InlineImageExtractor::class)->extract(
+            (string) ($validated['task']['description'] ?? '')
         );
+
+        DB::transaction(function () use ($task, $validated, $project, $queue, $request): void {
+            $task->fill($validated['task']);
+            $task->creator_id = auth()->id();
+            $task->project_id = $project->id;
+            $task->queue_id = $queue->id;
+            $task->queue_number = $queue->allocateNextNumber();
+            $task->status = TaskStatusEnum::DRAFT->value;
+            $task->save();
+
+            $task->attachments()->syncWithoutDetaching(
+                $request->input('task.attachments', [])
+            );
+        });
 
         app(TaskLogger::class)->createTaskPushNotifPM(
             $task

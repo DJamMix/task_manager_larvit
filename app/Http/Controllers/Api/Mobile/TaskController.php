@@ -11,11 +11,13 @@ use App\Models\Task;
 use App\Models\TaskQueue;
 use App\Models\User;
 use App\Services\CommentService;
+use App\Services\InlineImageExtractor;
 use App\Services\MessageHtmlRenderer;
 use App\Services\ProjectContext;
 use App\Services\TaskLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class TaskController extends Controller
@@ -195,19 +197,23 @@ class TaskController extends Controller
             ? TaskQueue::query()->whereKey((int) $data['queue_id'])->where('is_active', true)->first()
             : TaskQueue::query()->where('is_active', true)->orderBy('id')->first();
 
-        $task = Task::query()->create([
-            'name' => trim($data['name']),
-            'description' => $data['description'] ?? '',
-            'project_id' => $projectId,
-            'task_category_id' => $data['task_category_id'] ?? $data['category_id'] ?? null,
-            'queue_id' => $queue?->id,
-            'queue_number' => $queue?->allocateNextNumber(),
-            'executor_id' => $isFullAccess ? ($data['executor_id'] ?? $user->id) : $user->id,
-            'creator_id' => $user->id,
-            'status' => $isFullAccess ? TaskStatusEnum::NEW->value : TaskStatusEnum::DRAFT->value,
-            'priority' => $priority,
-            'end_datetime' => $data['end_datetime'] ?? null,
-        ]);
+        $description = app(InlineImageExtractor::class)->extract((string) ($data['description'] ?? ''));
+
+        $task = DB::transaction(function () use ($data, $description, $projectId, $queue, $isFullAccess, $user, $priority): Task {
+            return Task::query()->create([
+                'name' => trim($data['name']),
+                'description' => $description,
+                'project_id' => $projectId,
+                'task_category_id' => $data['task_category_id'] ?? $data['category_id'] ?? null,
+                'queue_id' => $queue?->id,
+                'queue_number' => $queue?->allocateNextNumber(),
+                'executor_id' => $isFullAccess ? ($data['executor_id'] ?? $user->id) : $user->id,
+                'creator_id' => $user->id,
+                'status' => $isFullAccess ? TaskStatusEnum::NEW->value : TaskStatusEnum::DRAFT->value,
+                'priority' => $priority,
+                'end_datetime' => $data['end_datetime'] ?? null,
+            ]);
+        });
 
         $task->load(['project', 'category', 'executor', 'queue']);
 

@@ -9,9 +9,11 @@ use App\Orchid\Layouts\Client\ClientTaskFilesLayout;
 use App\Orchid\Layouts\Task\TaskEditLayout;
 use App\Orchid\Layouts\Task\TaskObserversLayout;
 use App\Services\CommentService;
+use App\Services\InlineImageExtractor;
 use App\Services\TaskLogger;
 use App\Services\WorkflowService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Orchid\Screen\Actions\Button;
 use Orchid\Screen\Actions\Link;
@@ -195,6 +197,10 @@ class TaskEditScreen extends Screen
             }
         }
 
+        if (array_key_exists('description', $data) && is_string($data['description'])) {
+            $data['description'] = app(InlineImageExtractor::class)->extract($data['description']);
+        }
+
         if (!$task->exists) {
             $data['creator_id'] = $request->user()->id;
             $queueId = (int) ($data['queue_id'] ?? 0);
@@ -207,27 +213,46 @@ class TaskEditScreen extends Screen
                 Toast::error('Очередь не найдена');
                 return back();
             }
-            $data['queue_id'] = $queue->id;
-            $data['queue_number'] = $queue->allocateNextNumber();
+
+            DB::transaction(function () use ($task, $queue, &$data, $request): void {
+                $data['queue_id'] = $queue->id;
+                $data['queue_number'] = $queue->allocateNextNumber();
+
+                if (array_key_exists('observers_ids', $data)) {
+                    $data['observers_ids'] = collect($data['observers_ids'] ?? [])
+                        ->filter()
+                        ->map(fn ($id) => (int) $id)
+                        ->unique()
+                        ->values()
+                        ->all();
+                }
+
+                $task->fill($data);
+                $task->save();
+
+                $task->attachments()->syncWithoutDetaching(
+                    $request->input('task.attachments', [])
+                );
+            });
         } else {
             unset($data['creator_id'], $data['queue_id'], $data['queue_number']);
+
+            if (array_key_exists('observers_ids', $data)) {
+                $data['observers_ids'] = collect($data['observers_ids'] ?? [])
+                    ->filter()
+                    ->map(fn ($id) => (int) $id)
+                    ->unique()
+                    ->values()
+                    ->all();
+            }
+
+            $task->fill($data);
+            $task->save();
+
+            $task->attachments()->syncWithoutDetaching(
+                $request->input('task.attachments', [])
+            );
         }
-
-        if (array_key_exists('observers_ids', $data)) {
-            $data['observers_ids'] = collect($data['observers_ids'] ?? [])
-                ->filter()
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->values()
-                ->all();
-        }
-
-        $task->fill($data);
-        $task->save();
-
-        $task->attachments()->syncWithoutDetaching(
-            $request->input('task.attachments', [])
-        );
 
         Toast::info(__('task.save'));
 

@@ -8,6 +8,7 @@ use App\Models\Task;
 use App\Models\TaskLink;
 use App\Orchid\Layouts\Client\ClientTaskCreateModalLayout;
 use App\Services\CommentService;
+use App\Services\InlineImageExtractor;
 use App\Services\TaskLogger;
 use Illuminate\Http\Request;
 use Orchid\Screen\Actions\Button;
@@ -301,6 +302,10 @@ class ClientViewTaskScreen extends Screen
             'task.type_task' => 'required|string',
             'task.priority' => 'required|string',
         ]);
+
+        $validated['task']['description'] = app(InlineImageExtractor::class)->extract(
+            (string) ($validated['task']['description'] ?? '')
+        );
 
         $task->attachments()->syncWithoutDetaching(
             $request->input('task.attachments', [])
