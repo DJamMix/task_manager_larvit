@@ -116,6 +116,11 @@
         });
     });
 
+    const notifyErr = (msg) => {
+        if (window.uiToast?.error) window.uiToast.error(msg);
+        else alert(msg);
+    };
+
     root.querySelectorAll('[data-dropzone]').forEach(zone => {
         zone.addEventListener('dragover', (e) => {
             e.preventDefault();
@@ -125,32 +130,47 @@
         zone.addEventListener('drop', async (e) => {
             e.preventDefault();
             zone.classList.remove('is-over');
-            if (!dragEl) return;
+            const el = dragEl;
+            if (!el) return;
+            const fromZone = el.parentElement;
+            const fromNext = el.nextElementSibling;
             const sprintId = zone.dataset.sprintId || null;
             if (zone.dataset.dropzone === 'active' && !sprintId) {
-                alert('Сначала запустите спринт');
+                notifyErr('Сначала запустите спринт');
                 return;
             }
-            zone.appendChild(dragEl);
+            const rollback = () => {
+                if (fromZone) {
+                    if (fromNext && fromNext.parentElement === fromZone) fromZone.insertBefore(el, fromNext);
+                    else fromZone.appendChild(el);
+                }
+            };
+            zone.appendChild(el);
+            const token = document.querySelector('meta[name="csrf_token"]')?.getAttribute('content') || csrf;
             try {
                 const res = await fetch(url, {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrf,
+                        'X-CSRF-TOKEN': token,
+                        'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'application/json',
                     },
                     body: JSON.stringify({
-                        task_id: Number(dragEl.dataset.taskId),
+                        task_id: Number(el.dataset.taskId),
                         sprint_id: sprintId ? Number(sprintId) : null,
                     }),
                 });
                 if (!res.ok) {
-                    alert('Не удалось переместить задачу');
-                    location.reload();
+                    rollback();
+                    notifyErr('Не удалось переместить задачу');
+                    if (res.status === 419) location.reload();
                 }
             } catch (err) {
-                location.reload();
+                console.error('Sprint assign failed:', err);
+                rollback();
+                notifyErr('Не удалось переместить задачу. Проверьте соединение.');
             }
         });
     });

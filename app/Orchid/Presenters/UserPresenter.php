@@ -39,10 +39,9 @@ class UserPresenter extends Presenter implements Personable, Searchable
 
     public function image(): ?string
     {
-        $hash = md5(strtolower(trim($this->entity->email)));
-        $default = urlencode('https://raw.githubusercontent.com/orchidsoftware/.github/main/web/avatars/gravatar.png');
+        $url = method_exists($this->entity, 'avatarUrl') ? $this->entity->avatarUrl() : '';
 
-        return "https://www.gravatar.com/avatar/$hash?d=$default";
+        return $url !== '' ? $url : null;
     }
 
     public function perSearchShow(): int

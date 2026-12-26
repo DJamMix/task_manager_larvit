@@ -211,7 +211,7 @@ class BoardScreen extends Screen
             'quick_filters' => $quickFilters,
             'active_quick_id' => $activeQuickId,
             'can_manage' => $this->canManage,
-            'move_url' => route('platform.systems.boards.move'),
+            'move_url' => route('platform.systems.boards.move', [], false),
             'csrf' => csrf_token(),
             'filter_projects' => $filterProjects,
             'filter_queues' => Cache::remember('board.filter_queues', 120, fn () => TaskQueue::query()->orderBy('key')->get(['id', 'key', 'name'])),

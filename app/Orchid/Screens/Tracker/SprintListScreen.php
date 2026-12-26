@@ -63,7 +63,7 @@ class SprintListScreen extends Screen
             'backlog_tasks' => $backlog,
             'active_tasks' => $activeTasks,
             'boards' => Board::query()->orderBy('name')->get(),
-            'assign_url' => route('platform.systems.sprints.assign'),
+            'assign_url' => route('platform.systems.sprints.assign', [], false),
             'csrf' => csrf_token(),
         ];
     }

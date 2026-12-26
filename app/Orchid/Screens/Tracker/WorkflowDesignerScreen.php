@@ -20,7 +20,7 @@ class WorkflowDesignerScreen extends Screen
 
         return [
             'graph' => $workflows->graphPayload(),
-            'save_url' => route('platform.systems.workflow.save'),
+            'save_url' => route('platform.systems.workflow.save', [], false),
             'csrf' => csrf_token(),
             'statuses_count' => WorkflowStatus::query()->where('is_active', true)->count(),
         ];

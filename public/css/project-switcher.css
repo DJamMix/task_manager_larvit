@@ -138,8 +138,13 @@
     display: block;
 }
 
+.crewdev-profile__avatar[hidden],
+.crewdev-profile__avatar--fallback[hidden] {
+    display: none !important;
+}
+
 .crewdev-profile__avatar--fallback {
-    display: inline-flex !important;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     background: var(--crewdev-avatar-bg, #64748b);

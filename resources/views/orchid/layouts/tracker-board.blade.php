@@ -114,10 +114,12 @@
                 </svg>
                 <input type="search"
                        name="q"
+                       form="yt-board-noop"
                        value="{{ $filters['q'] ?? '' }}"
                        placeholder="Поиск по названию или ключу"
                        autocomplete="off"
-                       id="yt-filter-q">
+                       id="yt-filter-q"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();document.getElementById('yt-apply-filters')?.click();return false;}">
             </label>
 
             <div class="yt-quick-filters" role="group" aria-label="Быстрые фильтры">
@@ -370,7 +372,6 @@
                        class="form-control"
                        id="yt-filter-name"
                        name="name"
-                       required
                        maxlength="80"
                        placeholder="Например, Мои задачи (Для меня)"
                        value="">
@@ -451,8 +452,7 @@
             qs.set(el.name, v);
         });
         const url = action + (qs.toString() ? ('?' + qs.toString()) : '');
-        if (window.Turbo?.visit) window.Turbo.visit(url);
-        else window.location.assign(url);
+        window.location.assign(url);
     };
 
     document.getElementById('yt-apply-filters')?.addEventListener('click', (e) => {
@@ -465,7 +465,16 @@
     document.getElementById('yt-filter-q')?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
+            e.stopPropagation();
             applyBoardFilters();
+        }
+    });
+    document.querySelector('#yt-save-filter-modal form')?.addEventListener('submit', (e) => {
+        const input = document.getElementById('yt-filter-name');
+        if (input && !input.value.trim()) {
+            e.preventDefault();
+            input.focus();
+            notifyErr('Введите название фильтра');
         }
     });
 
@@ -524,6 +533,29 @@
         });
     });
 
+    const notifyErr = (msg) => {
+        if (window.uiToast?.error) window.uiToast.error(msg);
+        else alert(msg);
+    };
+
+    const syncColumnCounts = () => {
+        root.querySelectorAll('.yt-col').forEach(c => {
+            const list = c.querySelector('.yt-col__list');
+            const count = list.querySelectorAll('.yt-card').length;
+            const countEl = c.querySelector('.yt-col__count');
+            if (countEl) countEl.textContent = count;
+            const empty = list.querySelector('.yt-col__empty');
+            if (count === 0 && !empty) {
+                const div = document.createElement('div');
+                div.className = 'yt-col__empty';
+                div.textContent = 'Нет задач';
+                list.appendChild(div);
+            } else if (count > 0 && empty) {
+                empty.remove();
+            }
+        });
+    };
+
     root.querySelectorAll('.yt-col__list').forEach(zone => {
         zone.addEventListener('dragover', (e) => {
             e.preventDefault();
@@ -534,25 +566,39 @@
         zone.addEventListener('drop', async (e) => {
             e.preventDefault();
             zone.classList.remove('is-over');
-            if (!dragCard) return;
+            const card = dragCard;
+            if (!card) return;
+            const fromZone = card.parentElement;
+            const fromNext = card.nextElementSibling;
             const col = zone.closest('.yt-col');
             const statusId = col.dataset.statusId;
-            const taskId = dragCard.dataset.taskId;
+            const taskId = card.dataset.taskId;
             const siblings = [...zone.querySelectorAll('.yt-card')];
             const after = siblings.find(el => {
                 const box = el.getBoundingClientRect();
                 return e.clientY < box.top + box.height / 2;
             });
-            if (after) zone.insertBefore(dragCard, after);
-            else zone.appendChild(dragCard);
+            if (after) zone.insertBefore(card, after);
+            else zone.appendChild(card);
+
+            const rollback = () => {
+                if (fromZone) {
+                    if (fromNext && fromNext.parentElement === fromZone) fromZone.insertBefore(card, fromNext);
+                    else fromZone.appendChild(card);
+                }
+                syncColumnCounts();
+            };
 
             const order = [...zone.querySelectorAll('.yt-card')].map(el => el.dataset.taskId);
+            const token = document.querySelector('meta[name="csrf_token"]')?.getAttribute('content') || csrf;
             try {
                 const res = await fetch(moveUrl, {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrf,
+                        'X-CSRF-TOKEN': token,
+                        'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'application/json',
                     },
                     body: JSON.stringify({
@@ -562,29 +608,18 @@
                     }),
                 });
                 if (!res.ok) {
+                    rollback();
                     const data = await res.json().catch(() => ({}));
-                    alert(data.message || (data.errors && Object.values(data.errors).flat().join('\n')) || 'Не удалось переместить');
-                    location.reload();
+                    notifyErr(data.message || (data.errors && Object.values(data.errors).flat().join('\n')) || 'Не удалось переместить задачу');
+                    if (res.status === 419) location.reload();
                 } else {
-                    dragCard.dataset.statusId = statusId;
-                    root.querySelectorAll('.yt-col').forEach(c => {
-                        const list = c.querySelector('.yt-col__list');
-                        const count = list.querySelectorAll('.yt-card').length;
-                        c.querySelector('.yt-col__count').textContent = count;
-                        const empty = list.querySelector('.yt-col__empty');
-                        if (count === 0 && !empty) {
-                            const div = document.createElement('div');
-                            div.className = 'yt-col__empty';
-                            div.textContent = 'Нет задач';
-                            list.appendChild(div);
-                        } else if (count > 0 && empty) {
-                            empty.remove();
-                        }
-                    });
+                    card.dataset.statusId = statusId;
+                    syncColumnCounts();
                 }
             } catch (err) {
-                alert('Ошибка сети');
-                location.reload();
+                console.error('Board move failed:', err);
+                rollback();
+                notifyErr('Не удалось переместить задачу. Проверьте соединение.');
             }
         });
     });

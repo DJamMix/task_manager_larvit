@@ -7659,8 +7659,30 @@ body:has(.task-workspace) .nav-scroll-bar .nav-link.active {
 .bx-messenger__messages::-webkit-scrollbar-thumb:hover {
     background: rgba(17, 24, 39, 0.28);
 }
-.bx-chat-item.is-active {
+.bx-chat-item.is-active,
+.bx-chat-item.is-active:hover {
     background: var(--cd-accent-soft, #EEF2FF);
+    color: var(--cd-text-primary, #111827);
+    box-shadow: inset 3px 0 0 var(--cd-accent, #4F46E5);
+}
+.bx-chat-item.is-active .bx-chat-item__name {
+    color: var(--cd-text-primary, #111827);
+}
+.bx-chat-item.is-active .bx-chat-item__preview {
+    color: var(--cd-text-secondary, #4B5563);
+}
+.bx-chat-item.is-active .bx-chat-item__time,
+.bx-chat-item.is-active .bx-chat-item__mute,
+.bx-chat-item.is-active .bx-chat-item__pin {
+    color: var(--cd-text-tertiary, #6B7280);
+}
+.bx-chat-item.is-active .bx-chat-item__badge {
+    background: var(--cd-accent, #4F46E5);
+    color: #FFFFFF;
+}
+.bx-chat-item.is-active .bx-chat-item__badge.is-muted {
+    background: var(--cd-bg-muted, #E8EBF0);
+    color: var(--cd-text-secondary, #4B5563);
 }
 
 
@@ -8072,4 +8094,172 @@ body:has(.task-workspace) .nav-scroll-bar .nav-link.active {
 }
 [data-theme="dark"] .bx-search-hit:hover {
     background: var(--cd-bg-subtle);
+}
+
+/* Dark Theme QA Fixes: Workflow Designer, Sprints, Link Sheet, Resize Handle, Chat Header Menu, Board Flat Button */
+[data-theme="dark"] .yt-btn--flat {
+    background: transparent;
+    border-color: transparent;
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .yt-btn--flat:hover {
+    background: var(--cd-bg-muted);
+    color: var(--cd-text-primary);
+}
+
+[data-theme="dark"] .yt-workflow__canvas-wrap {
+    background-color: var(--cd-bg-canvas);
+    border-color: var(--cd-border);
+    background-image:
+        linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+}
+[data-theme="dark"] .yt-workflow__edges .yt-wf-edge {
+    stroke: #94A3B8;
+}
+[data-theme="dark"] .yt-wf-node {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border-strong);
+    color: var(--cd-text-primary);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+[data-theme="dark"] .yt-wf-node__name {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-wf-node__cat {
+    background: var(--cd-bg-canvas);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-wf-node__del {
+    color: var(--cd-text-tertiary);
+}
+[data-theme="dark"] .yt-wf-node__del:hover {
+    color: var(--cd-danger);
+}
+
+[data-theme="dark"] .yt-sprint-panel {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-sprint-panel__head {
+    background: var(--cd-bg-subtle);
+    border-bottom-color: var(--cd-border);
+}
+[data-theme="dark"] .yt-sprint-panel__head h3 {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-sprint-panel__list.is-over {
+    background: var(--cd-accent-soft);
+}
+[data-theme="dark"] .yt-sprint-badge {
+    background: var(--cd-bg-muted);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .yt-sprint-task {
+    background: var(--cd-bg-canvas);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-sprint-task__name {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-sprint-task__key,
+[data-theme="dark"] .yt-sprint-task__status,
+[data-theme="dark"] .yt-sprint-task__user,
+[data-theme="dark"] .yt-sprint-side h4,
+[data-theme="dark"] .yt-muted {
+    color: var(--cd-text-tertiary);
+}
+[data-theme="dark"] .yt-sprint-card {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-sprint-card__name {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-empty-sm {
+    background: var(--cd-bg-canvas);
+    border-color: var(--cd-border);
+    color: var(--cd-text-tertiary);
+}
+
+[data-theme="dark"] .tw-rte__resize {
+    background: var(--cd-bg-subtle);
+    border-top-color: var(--cd-border-subtle);
+}
+[data-theme="dark"] .tw-rte__resize:hover,
+[data-theme="dark"] .tw-rte__resize.is-dragging {
+    background: var(--cd-bg-muted);
+}
+
+[data-theme="dark"] .tw-sheet__backdrop {
+    background: rgba(0, 0, 0, 0.65);
+}
+[data-theme="dark"] .tw-sheet__panel {
+    background: var(--cd-bg-surface);
+    border: 1px solid var(--cd-border-strong);
+    color: var(--cd-text-primary);
+    box-shadow: var(--cd-shadow-md);
+}
+[data-theme="dark"] .tw-sheet__head {
+    background: var(--cd-bg-surface);
+    border-bottom-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-sheet__head strong {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-sheet__close {
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-sheet__close:hover {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-link-result strong {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-link-result span {
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-link-result em {
+    color: var(--cd-text-tertiary);
+}
+[data-theme="dark"] .tw-link-modal__picked {
+    background: var(--cd-accent-soft);
+    border: 1px solid var(--cd-accent-border);
+    color: #C7D2FE;
+}
+
+[data-theme="dark"] .bx-header-menu__drop {
+    background: var(--cd-bg-elevated);
+    border-color: var(--cd-border-strong);
+    color: var(--cd-text-primary);
+    box-shadow: var(--cd-shadow-md);
+}
+[data-theme="dark"] .bx-header-menu__item {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-header-menu__item:hover {
+    background: var(--cd-bg-subtle);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-header-menu__item.is-active {
+    background: var(--cd-accent-soft);
+    color: #A5B4FC;
+}
+[data-theme="dark"] .bx-header-menu__item--static:hover {
+    background: transparent;
+}
+[data-theme="dark"] .bx-header-menu__item--danger {
+    color: var(--cd-danger);
+}
+[data-theme="dark"] .bx-header-menu__item--danger:hover {
+    background: var(--cd-danger-soft);
+    color: var(--cd-danger);
+}
+[data-theme="dark"] .bx-header-menu__pct {
+    color: var(--cd-text-tertiary);
 }

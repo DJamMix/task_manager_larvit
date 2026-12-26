@@ -112,7 +112,7 @@
 window.__crewdevUi = window.__crewdevUi || {
     sidebarCollapsed: @json($sidebarCollapsed),
     theme: @json($userTheme),
-    prefsUrl: @json(route('platform.ui.preferences')),
+    prefsUrl: @json(route('platform.ui.preferences', [], false)),
     csrf: @json(csrf_token())
 };
 

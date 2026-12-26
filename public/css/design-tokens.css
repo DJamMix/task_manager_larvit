@@ -228,8 +228,8 @@
     color: var(--cd-text-primary);
 }
 [data-theme="dark"] .aside a.nav-link.active {
-    background-color: var(--cd-accent-soft);
-    color: #A5B4FC;
+    background-color: var(--cd-accent-soft) !important;
+    color: #A5B4FC !important;
 }
 [data-theme="dark"] .crewdev-aside-brand {
     color: var(--cd-text-primary);
@@ -284,10 +284,18 @@
     color: var(--cd-text-primary) !important;
 }
 [data-theme="dark"] .btn-link {
-    color: var(--cd-text-secondary);
+    color: #93C5FD;
 }
 [data-theme="dark"] .btn-link:hover {
-    color: var(--cd-text-primary);
+    color: #BFDBFE;
+}
+[data-theme="dark"] .workspace .table .btn-link,
+[data-theme="dark"] .workspace .table button.btn-link {
+    color: var(--cd-text-primary) !important;
+}
+[data-theme="dark"] .workspace .table .btn-link:hover,
+[data-theme="dark"] .workspace .table button.btn-link:hover {
+    color: #A5B4FC !important;
 }
 
 /* Status & priority pills in dark mode */
@@ -358,6 +366,14 @@
 [data-theme="dark"] .popover {
     background-color: var(--cd-bg-surface);
     border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .modal-header,
+[data-theme="dark"] .modal-footer {
+    background-color: var(--cd-bg-surface) !important;
+    border-color: var(--cd-border-subtle) !important;
+}
+[data-theme="dark"] .modal-title {
     color: var(--cd-text-primary);
 }
 [data-theme="dark"] .dropdown-menu {

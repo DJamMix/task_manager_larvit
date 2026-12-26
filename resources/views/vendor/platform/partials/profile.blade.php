@@ -1,7 +1,7 @@
 @php
     $user = Auth::user();
     $presenter = $user?->presenter();
-    $image = $presenter?->image();
+    $image = ($user && method_exists($user, 'avatarUrl')) ? ($user->avatarUrl() ?: null) : $presenter?->image();
     $title = $presenter?->title() ?? ($user?->name ?? 'Профиль');
     $subtitle = $presenter?->subTitle() ?? '';
     $initials = method_exists($user, 'avatarInitials') ? $user->avatarInitials() : mb_strtoupper(mb_substr((string) $title, 0, 1));
@@ -19,7 +19,13 @@
                  width="32"
                  height="32"
                  loading="lazy"
-                 decoding="async">
+                 decoding="async"
+                 onerror="this.hidden=true; if(this.nextElementSibling){this.nextElementSibling.hidden=false;}">
+            <span class="crewdev-profile__avatar crewdev-profile__avatar--fallback"
+                  style="--crewdev-avatar-bg: {{ $avatarColor }}"
+                  hidden>
+                {{ $initials }}
+            </span>
         @else
             <span class="crewdev-profile__avatar crewdev-profile__avatar--fallback"
                   style="--crewdev-avatar-bg: {{ $avatarColor }}">
