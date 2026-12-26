@@ -33,21 +33,10 @@ class ClientListTaskScreen extends Screen
      */
     public function query(Project $project, Request $request): iterable
     {
+        $this->authorizeProject($project, $request->user());
+
         // Синхронизируем глобальный контекст с открытым проектом клиента
         app(\App\Services\ProjectContext::class)->set($project->id);
-
-        // Проверка доступа: проект должен быть привязан к клиенту
-        $user = $request->user();
-        if ($user?->isClientContact() && !$user->hasAccess('platform.systems.tasks')) {
-            abort(403, 'Нет доступа к списку задач проекта');
-        }
-        if (
-            $user
-            && !$user->hasAccess('platform.systems.tasks')
-            && !$user->projects()->where('projects.id', $project->id)->exists()
-        ) {
-            abort(403);
-        }
 
         $tasks = $project->tasks()
             ->filters()
@@ -106,6 +95,8 @@ class ClientListTaskScreen extends Screen
 
     public function createTask(Request $request, Task $task, Project $project)
     {
+        $this->authorizeProject($project, $request->user());
+
         $validated = $request->validate([
             'task.name' => 'required|string|max:255',
             'task.description' => 'required|string',
@@ -139,6 +130,22 @@ class ClientListTaskScreen extends Screen
         Toast::info('Задача ' . $task->displayKey() . ' создана');
 
         return redirect()->route('platform.systems.client.project.tasks', ['project' => $project->id]);
+    }
+
+    private function authorizeProject(Project $project, ?\App\Models\User $user): void
+    {
+        abort_unless($user, 403);
+
+        if ($user->isClientContact() && !$user->hasAccess('platform.systems.tasks')) {
+            abort(403, 'Нет доступа к списку задач проекта');
+        }
+
+        if (
+            !$user->hasAccess('platform.systems.tasks')
+            && !$user->projects()->where('projects.id', $project->id)->exists()
+        ) {
+            abort(403, 'Нет доступа к этому проекту');
+        }
     }
 
     /**

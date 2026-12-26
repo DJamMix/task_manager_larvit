@@ -21,6 +21,9 @@ class ClientTaskCreateModalLayout extends Rows
 
     protected function fields(): iterable
     {
+        $task = $this->query->get('task');
+        $isNew = !($task?->exists ?? false);
+
         return [
             Input::make('task.name')
                 ->type('text')
@@ -33,9 +36,12 @@ class ClientTaskCreateModalLayout extends Rows
             Select::make('task.queue_id')
                 ->options(TaskQueue::optionsForSelect())
                 ->title('Очередь')
-                ->required()
+                ->required($isNew)
+                ->disabled(!$isNew)
                 ->empty('Выберите очередь')
-                ->help('Определяет ключ задачи: PHP-12, FRONTEND-5…')
+                ->help($isNew
+                    ? 'Определяет ключ задачи: PHP-12, FRONTEND-5…'
+                    : 'Очередь нельзя сменить после создания')
                 ->class('tc-field-queue'),
 
             Group::make([

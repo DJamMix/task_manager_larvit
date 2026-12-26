@@ -33,21 +33,7 @@ class ClientViewTaskScreen extends Screen
     public function query(Project $project, Task $task): iterable
     {
         $user = auth()->user();
-
-        // Контакты клиентов открывают задачи через «Мои задачи» (как наблюдатели)
-        if ($user->isClientContact() && !$user->hasAccess('platform.systems.tasks')) {
-            abort(403, 'Нет доступа к этой задаче');
-        }
-
-        if (
-            !$user->hasAccess('platform.systems.tasks')
-            && (
-                !$user->projects()->where('projects.id', $project->id)->exists()
-                || !$task->canView((int) $user->id)
-            )
-        ) {
-            abort(403, 'Нет доступа к этой задаче');
-        }
+        $this->authorizeTask($project, $task, $user);
 
         $task->load(['project', 'executor', 'creator', 'category', 'attachment', 'queue', 'links.relatedTask.queue']);
 
@@ -175,8 +161,11 @@ class ClientViewTaskScreen extends Screen
         return $buttons;
     }
 
-    public function approveTask(Task $task)
+    public function approveTask(Project $project, Task $task, Request $request)
     {
+        $this->authorizeTask($project, $task, $request->user());
+        abort_unless($task->status === TaskStatusEnum::DRAFT->value, 422, 'Согласование доступно только для черновика');
+
         $task->status = TaskStatusEnum::ESTIMATION->value;
         $task->save();
 
@@ -191,8 +180,11 @@ class ClientViewTaskScreen extends Screen
         return redirect()->back();
     }
 
-    public function applyTask(Task $task)
+    public function applyTask(Project $project, Task $task, Request $request)
     {
+        $this->authorizeTask($project, $task, $request->user());
+        abort_unless($task->status === TaskStatusEnum::ESTIMATION_REVIEW->value, 422, 'Принятие оценки доступно только в статусе «Согласование оценки»');
+
         $task->status = TaskStatusEnum::NEW->value;
         $task->save();
 
@@ -207,8 +199,11 @@ class ClientViewTaskScreen extends Screen
         return redirect()->back();
     }
 
-    public function applyDemoTask(Task $task)
+    public function applyDemoTask(Project $project, Task $task, Request $request)
     {
+        $this->authorizeTask($project, $task, $request->user());
+        abort_unless($task->status === TaskStatusEnum::DEMO->value, 422, 'Принятие демо доступно только в статусе «Демонстрация заказчику»');
+
         $from = (string) $task->status;
         $task->status = TaskStatusEnum::UNPAID->value;
         $task->save();
@@ -226,8 +221,15 @@ class ClientViewTaskScreen extends Screen
         return redirect()->back();
     }
 
-    public function cancelTask(Task $task,  Request $request)
+    public function cancelTask(Project $project, Task $task, Request $request)
     {
+        $this->authorizeTask($project, $task, $request->user());
+        abort_unless(
+            in_array($task->status, [TaskStatusEnum::DRAFT->value, TaskStatusEnum::ESTIMATION_REVIEW->value], true),
+            422,
+            'Отмена задачи недоступна в текущем статусе'
+        );
+
         $request->validate([
             'cancel_reason' => 'required|string|min:10|max:1000',
         ]);
@@ -246,8 +248,11 @@ class ClientViewTaskScreen extends Screen
         return redirect()->back();
     }
 
-    public function returnTask(Task $task,  Request $request)
+    public function returnTask(Project $project, Task $task, Request $request)
     {
+        $this->authorizeTask($project, $task, $request->user());
+        abort_unless($task->status === TaskStatusEnum::ESTIMATION_REVIEW->value, 422, 'Отклонение оценки доступно только в статусе «Согласование оценки»');
+
         $request->validate([
             'return_reason' => 'required|string|min:10|max:1000',
         ]);
@@ -266,8 +271,11 @@ class ClientViewTaskScreen extends Screen
         return redirect()->back();
     }
 
-    public function returnDemoModal(Task $task,  Request $request)
+    public function returnDemoModal(Project $project, Task $task, Request $request)
     {
+        $this->authorizeTask($project, $task, $request->user());
+        abort_unless($task->status === TaskStatusEnum::DEMO->value, 422, 'Возврат с демо доступен только в статусе «Демонстрация заказчику»');
+
         $task->status = TaskStatusEnum::IN_PROGRESS->value;
         $task->save();
 
@@ -281,8 +289,11 @@ class ClientViewTaskScreen extends Screen
         return redirect()->back();
     }
 
-    public function updateTask(Request $request, Task $task, Project $project)
+    public function updateTask(Request $request, Project $project, Task $task)
     {
+        $this->authorizeTask($project, $task, $request->user());
+        abort_unless($task->status === TaskStatusEnum::DRAFT->value, 422, 'Редактирование доступно только для черновика');
+
         $validated = $request->validate([
             'task.name' => 'required|string|max:255',
             'task.description' => 'required|string',
@@ -361,16 +372,20 @@ class ClientViewTaskScreen extends Screen
         ];
     }
 
-    public function addComment(Request $request, Task $task, CommentService $comments)
+    public function addComment(Request $request, Project $project, Task $task, CommentService $comments)
     {
+        $this->authorizeTask($project, $task, $request->user());
+
         $comments->addFromRequest($task, $request->user(), $request);
         Toast::success('Сообщение отправлено. Участники получат уведомление.');
 
         return back();
     }
 
-    public function addLink(Request $request, Task $task)
+    public function addLink(Request $request, Project $project, Task $task)
     {
+        $this->authorizeTask($project, $task, $request->user());
+
         $data = $request->validate([
             'related_task_id' => 'required|integer|exists:tasks,id',
             'relation' => 'required|string|in:' . implode(',', array_keys(TaskLink::relationLabels())),
@@ -381,6 +396,9 @@ class ClientViewTaskScreen extends Screen
             return back();
         }
 
+        $related = Task::query()->findOrFail((int) $data['related_task_id']);
+        abort_unless($related->canView((int) $request->user()->id), 403, 'Нет доступа к связываемой задаче');
+
         $link = TaskLink::query()->firstOrCreate([
             'task_id' => $task->id,
             'related_task_id' => (int) $data['related_task_id'],
@@ -390,10 +408,7 @@ class ClientViewTaskScreen extends Screen
         ]);
 
         if ($link->wasRecentlyCreated) {
-            $related = Task::query()->find((int) $data['related_task_id']);
-            if ($related) {
-                app(TaskLogger::class)->logLinkCreated($task, $request->user(), $related, $data['relation']);
-            }
+            app(TaskLogger::class)->logLinkCreated($task, $request->user(), $related, $data['relation']);
         }
 
         Toast::success('Связь добавлена');
@@ -401,8 +416,10 @@ class ClientViewTaskScreen extends Screen
         return back();
     }
 
-    public function removeLink(Request $request, Task $task)
+    public function removeLink(Request $request, Project $project, Task $task)
     {
+        $this->authorizeTask($project, $task, $request->user());
+
         $link = TaskLink::query()
             ->where('task_id', $task->id)
             ->whereKey((int) $request->input('link_id'))
@@ -418,5 +435,28 @@ class ClientViewTaskScreen extends Screen
         Toast::info('Связь удалена');
 
         return back();
+    }
+
+    private function authorizeTask(Project $project, Task $task, ?\App\Models\User $user): void
+    {
+        abort_unless($user, 403);
+
+        if ($user->isClientContact() && !$user->hasAccess('platform.systems.tasks')) {
+            abort(403, 'Нет доступа к этой задаче');
+        }
+
+        if ((int) $task->project_id !== (int) $project->id) {
+            abort(403, 'Задача не принадлежит указанному проекту');
+        }
+
+        if (
+            !$user->hasAccess('platform.systems.tasks')
+            && (
+                !$user->projects()->where('projects.id', $project->id)->exists()
+                || !$task->canView((int) $user->id)
+            )
+        ) {
+            abort(403, 'Нет доступа к этой задаче');
+        }
     }
 }
