@@ -118,11 +118,11 @@
     color: #334155;
 }
 .ui-dialog__btn--primary {
-    background: #2563eb;
+    background: var(--cd-accent, #4F46E5);
     color: #fff;
 }
 .ui-dialog__btn--danger {
-    background: #dc2626;
+    background: var(--cd-danger, #DC2626);
     color: #fff;
 }
 
@@ -142,8 +142,8 @@
     background: #fff;
 }
 .ui-choice:has(input:checked) {
-    border-color: #93c5fd;
-    background: #eff6ff;
+    border-color: var(--cd-accent-border, #C7D2FE);
+    background: var(--cd-accent-soft, #EEF2FF);
 }
 .ui-choice input {
     position: absolute;
@@ -160,14 +160,14 @@
     position: relative;
 }
 .ui-choice:has(input:checked) .ui-choice__mark {
-    border-color: #2563eb;
+    border-color: var(--cd-accent, #4F46E5);
 }
 .ui-choice:has(input:checked) .ui-choice__mark::after {
     content: '';
     position: absolute;
     inset: 3px;
     border-radius: 999px;
-    background: #2563eb;
+    background: var(--cd-accent, #4F46E5);
 }
 .ui-choice__text {
     display: flex;

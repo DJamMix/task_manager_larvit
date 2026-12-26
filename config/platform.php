@@ -127,17 +127,18 @@ return [
 
     'resource' => [
         'stylesheets' => [
+            '/css/design-tokens.css?v=20261226c',
             '/css/footer.css',
-            '/css/app-shell.css?v=20260810h',
-            '/css/ui-toast.css?v=20260730a',
-            '/css/project-switcher.css?v=20260810c',
+            '/css/app-shell.css?v=20261226c',
+            '/css/ui-toast.css?v=20261226b',
+            '/css/project-switcher.css?v=20261226b',
             '/css/task-workspace.css?v=20260811f',
             '/css/act-composer.css',
         ],
         'scripts'     => [
             '/js/app-shell.js?v=20260810d',
             '/js/ui-toast.js?v=20260730a',
-            '/js/chat-notify.js?v=20260725h',
+            '/js/chat-notify.js?v=20261226a',
             '/js/web-push.js?v=20260730j',
         ],
     ],
@@ -307,7 +308,7 @@ return [
     |
     */
 
-    'workspace' => 'platform::workspace.compact',
+    'workspace' => 'platform::workspace.full',
 
     /*
     |--------------------------------------------------------------------------

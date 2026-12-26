@@ -36,6 +36,9 @@ class PlatformProvider extends OrchidServiceProvider
         $isEmployeeBoard = (bool) ($user?->hasAccess('platform.systems.my_tasks')
             && ! $user?->hasAccess('platform.systems.tasks'));
         $isAdminBoard = (bool) $user?->hasAccess('platform.systems.tasks');
+        $isClientMenu = (bool) ($user?->hasAccess('platform.systems.client.projects')
+            && ! $user?->hasAccess('platform.systems.tasks'));
+        $showChatsHeading = ! $user?->hasAccess('platform.systems.my_tasks');
 
         return [
             Menu::make(__('adminpanel.MyTasks'))
@@ -59,6 +62,7 @@ class PlatformProvider extends OrchidServiceProvider
                 ->icon('bs.chat-dots')
                 ->route('platform.systems.chats')
                 ->permission('platform.systems.chats')
+                ->title($showChatsHeading ? 'Коммуникация' : null)
                 ->badge(fn () => $this->chatsBadgeCount())
                 ->divider(),
 
@@ -74,6 +78,7 @@ class PlatformProvider extends OrchidServiceProvider
                 ->icon('bs.briefcase-fill')
                 ->route('platform.systems.client.projects')
                 ->permission('platform.systems.client.projects')
+                ->canSee($isClientMenu)
                 ->title('Инструменты клиента')
                 ->divider(),
 

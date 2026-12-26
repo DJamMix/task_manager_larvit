@@ -6,7 +6,7 @@
         {{-- Развёрнутый вид --}}
         <div class="crewdev-search__full position-relative overflow-hidden">
             <div class="input-icon">
-                <input class="form-control bg-dark text-white"
+                <input class="form-control crewdev-search__input"
                        type="text"
                        readonly
                        tabindex="-1"

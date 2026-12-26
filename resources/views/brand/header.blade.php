@@ -1,18 +1,21 @@
 <div class="crewdev-aside-brand-wrap">
-    <a href="{{ route('platform.index') }}" class="crewdev-aside-brand" title="{{ config('app.name') }}">
-        {{ config('app.name') }}
-    </a>
-    <button type="button"
-            class="crewdev-aside-toggle"
-            id="crewdev-aside-toggle"
-            title="Свернуть меню"
-            aria-label="Свернуть меню"
-            aria-pressed="false"
-            onclick="window.crewdevToggleAside && window.crewdevToggleAside(event)">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-    </button>
+    <span class="crewdev-aside-brand" title="{{ config('app.name') }}">
+        <span class="crewdev-brand-dot" aria-hidden="true"></span>
+        <span>{{ config('app.name') }}</span>
+    </span>
+    @auth
+        <button type="button"
+                class="crewdev-aside-toggle"
+                id="crewdev-aside-toggle"
+                title="Свернуть меню"
+                aria-label="Свернуть меню"
+                aria-pressed="false"
+                onclick="window.crewdevToggleAside && window.crewdevToggleAside(event)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </button>
+    @endauth
 </div>
 @auth
 @php

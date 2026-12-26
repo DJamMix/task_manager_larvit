@@ -10,12 +10,12 @@
         {{-- Развёрнутый вид --}}
         <div class="project-switcher__full px-3 pt-3 pb-2">
             <div class="d-flex align-items-center justify-content-between mb-1">
-                <label class="form-label text-white-50 small mb-0 text-uppercase project-switcher__label">
+                <label class="form-label small mb-0 text-uppercase project-switcher__label">
                     Активный проект
                 </label>
                 @if($currentId)
                     <a href="{{ $switchUrl }}?project_id="
-                       class="small link-secondary text-decoration-none"
+                       class="project-switcher__reset"
                        title="Сбросить фильтр проекта">
                         сбросить
                     </a>
@@ -35,16 +35,6 @@
                     @endforeach
                 </select>
             </form>
-
-            @if($current)
-                <div class="project-switcher__badge mt-2">
-                    <span class="badge rounded-pill text-bg-primary w-100 text-truncate d-inline-block"
-                          style="max-width: 100%;"
-                          title="{{ $current->name }}">
-                        {{ $current->name }}
-                    </span>
-                </div>
-            @endif
         </div>
 
         {{-- Свёрнутый вид: кнопка → модалка --}}

@@ -1,50 +1,199 @@
 /**
- * CrewDev shell: имя приложения + сворачивание меню до иконок.
+ * CrewDev shell: light sidebar (Linear / Notion style), fluid workspace,
+ * collapsible icon rail, clean mobile topbar.
  */
 
-/* ===== Brand text ===== */
+/* ===== Light Sidebar Base ===== */
+.aside,
+.aside.bg-dark {
+    background-color: var(--cd-bg-sidebar, #F8F9FB) !important;
+    color: var(--cd-text-primary, #111827) !important;
+    border-right: 1px solid var(--cd-border, #E2E5EB);
+}
+
+.aside .bg-dark,
+.aside footer .bg-dark {
+    background-color: var(--cd-bg-sidebar, #F8F9FB) !important;
+}
+
+.aside > header {
+    padding: 12px 12px 8px !important;
+    margin-top: 0 !important;
+}
+
+/* Override Orchid dark-theme nav styles inside light sidebar */
+.aside .nav-heading,
+.aside .nav-item > .nav-heading,
+.aside .text-muted {
+    color: var(--cd-text-tertiary, #6B7280) !important;
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.03em !important;
+    text-transform: uppercase;
+    padding: 12px 10px 4px;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aside ul.nav {
+    width: 100%;
+    padding-right: 0;
+    margin: 0;
+}
+
+.aside .nav-item.mt-3 {
+    margin-top: 0.5rem !important;
+}
+
+.aside a.nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+    padding: 7px 10px;
+    margin: 1px 6px;
+    border-radius: var(--cd-radius-md, 8px);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--cd-text-secondary, #4B5563) !important;
+    background: transparent !important;
+    transition: background-color var(--cd-transition-fast, 120ms),
+                color var(--cd-transition-fast, 120ms);
+}
+
+.aside a.nav-link svg,
+.aside a.nav-link .icon,
+.aside a.nav-link > i {
+    color: var(--cd-text-tertiary, #6B7280);
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    transition: color var(--cd-transition-fast, 120ms);
+}
+
+.aside a.nav-link:hover {
+    background-color: var(--cd-bg-subtle, #F1F3F6) !important;
+    color: var(--cd-text-primary, #111827) !important;
+}
+
+.aside a.nav-link:hover svg,
+.aside a.nav-link:hover .icon,
+.aside a.nav-link:hover > i {
+    color: var(--cd-text-primary, #111827);
+}
+
+.aside a.nav-link.active {
+    background-color: var(--cd-accent-soft, #EEF2FF) !important;
+    color: var(--cd-accent, #4F46E5) !important;
+    font-weight: 600;
+}
+
+.aside a.nav-link.active svg,
+.aside a.nav-link.active .icon,
+.aside a.nav-link.active > i {
+    color: var(--cd-accent, #4F46E5) !important;
+}
+
+.aside a.nav-link .badge {
+    margin-left: auto;
+    background-color: var(--cd-accent, #4F46E5) !important;
+    color: #ffffff !important;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.1;
+    padding: 3px 7px;
+    border-radius: var(--cd-radius-pill, 9999px);
+    font-variant-numeric: tabular-nums;
+}
+
+.aside .divider,
+.aside hr {
+    border-color: var(--cd-border-subtle, #ECEEF2) !important;
+    opacity: 1;
+    margin: 8px 12px;
+}
+
+.aside .to-top,
+.aside .scroll-to-top {
+    color: var(--cd-text-tertiary, #6B7280) !important;
+}
+
+.aside footer.position-sticky {
+    flex-shrink: 0;
+    border-top: 1px solid var(--cd-border-subtle, #ECEEF2);
+    background-color: var(--cd-bg-sidebar, #F8F9FB) !important;
+    padding: 6px 6px 8px;
+    margin-top: auto;
+    z-index: 10;
+}
+
+.aside .profile-container,
+.aside .crewdev-profile {
+    background-color: var(--cd-bg-sidebar, #F8F9FB) !important;
+    color: var(--cd-text-primary, #111827) !important;
+    border-radius: var(--cd-radius-md, 8px);
+}
+.aside .profile-container:hover,
+.aside .crewdev-profile:hover {
+    background-color: var(--cd-bg-subtle, #F1F3F6) !important;
+}
+
+/* ===== Brand & Collapse Toggle ===== */
 .crewdev-aside-brand-wrap {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 1rem 0.85rem 0.75rem;
+    gap: 8px;
+    width: 100%;
+    padding: 0;
     position: relative;
     z-index: 20;
 }
 
 .crewdev-aside-brand {
-    display: block !important;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
     flex: 1 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     text-decoration: none !important;
-    color: #ffffff !important;
-    font-size: 1.35rem !important;
+    color: var(--cd-text-primary, #111827) !important;
+    font-size: 16px !important;
     font-weight: 700 !important;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
 }
 
-.aside a.crewdev-aside-brand:link,
-.aside a.crewdev-aside-brand:visited,
-.aside a.crewdev-aside-brand:hover,
-.aside a.crewdev-aside-brand:focus {
-    color: #ffffff !important;
+.crewdev-brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    background-color: var(--cd-accent, #4F46E5);
+    flex: 0 0 auto;
+    display: inline-block;
+}
+
+.aside a.header-brand,
+.aside a.header-brand:hover,
+.aside a.header-brand:focus,
+.form-signin a {
     text-decoration: none !important;
-    opacity: 1;
 }
 
 .crewdev-aside-toggle {
     flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
-    color: #ffffff;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--cd-border, #E2E5EB);
+    background: var(--cd-bg-surface, #FFFFFF);
+    border-radius: var(--cd-radius-sm, 6px);
+    color: var(--cd-text-secondary, #4B5563);
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
@@ -52,43 +201,44 @@
     cursor: pointer;
     z-index: 30;
     pointer-events: auto !important;
+    transition: background-color var(--cd-transition-fast, 120ms),
+                border-color var(--cd-transition-fast, 120ms),
+                color var(--cd-transition-fast, 120ms),
+                transform var(--cd-transition-base, 180ms);
 }
 .crewdev-aside-toggle:hover {
-    background: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.45);
-    color: #ffffff;
+    background: var(--cd-bg-subtle, #F1F3F6);
+    border-color: var(--cd-border-strong, #CBD1DC);
+    color: var(--cd-text-primary, #111827);
 }
 
-/* ===== Custom scrollbar (aside) — отступ от пунктов, виден при скролле ===== */
+/* ===== Custom Scrollbar (aside) ===== */
 .aside .aside-collapse,
 .aside-collapse {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
-    scrollbar-gutter: stable;
-    padding-right: 0.35rem;
     box-sizing: border-box;
+    padding-right: 0;
 }
 .aside .aside-collapse:hover,
 .aside .aside-collapse.is-scrolling,
 .aside-collapse:hover,
 .aside-collapse.is-scrolling {
-    scrollbar-color: rgba(255, 255, 255, 0.32) transparent;
+    scrollbar-color: rgba(17, 24, 39, 0.16) transparent;
 }
 .aside .aside-collapse::-webkit-scrollbar,
 .aside-collapse::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 6px;
+    height: 6px;
 }
 .aside .aside-collapse::-webkit-scrollbar-track,
 .aside-collapse::-webkit-scrollbar-track {
     background: transparent;
-    margin: 8px 0;
+    margin: 6px 0;
 }
 .aside .aside-collapse::-webkit-scrollbar-thumb,
 .aside-collapse::-webkit-scrollbar-thumb {
     background-color: transparent;
-    background-clip: padding-box;
-    border: 3px solid transparent;
     border-radius: 999px;
     min-height: 36px;
 }
@@ -96,164 +246,28 @@
 .aside .aside-collapse.is-scrolling::-webkit-scrollbar-thumb,
 .aside-collapse:hover::-webkit-scrollbar-thumb,
 .aside-collapse.is-scrolling::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.32);
-    background-clip: padding-box;
-    border: 3px solid transparent;
+    background-color: rgba(17, 24, 39, 0.18);
 }
 .aside .aside-collapse.is-scrolling::-webkit-scrollbar-thumb:hover,
 .aside-collapse.is-scrolling::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(255, 255, 255, 0.45);
+    background-color: rgba(17, 24, 39, 0.30);
 }
 
-@media (min-width: 992px) {
-    html.crewdev-aside-collapsed .aside .aside-collapse,
-    body.crewdev-aside-collapsed .aside .aside-collapse {
-        padding-right: 0.2rem;
-        scrollbar-gutter: auto;
-    }
-    html.crewdev-aside-collapsed .aside .aside-collapse::-webkit-scrollbar,
-    body.crewdev-aside-collapsed .aside .aside-collapse::-webkit-scrollbar {
-        width: 6px;
-    }
-    html.crewdev-aside-collapsed .aside .aside-collapse::-webkit-scrollbar-thumb,
-    body.crewdev-aside-collapsed .aside .aside-collapse::-webkit-scrollbar-thumb {
-        border-width: 1px;
-    }
+/* ===== Desktop Expanded Layout & Fluid Workspace ===== */
+.workspace {
+    padding: 16px 24px 28px;
+    max-width: 100%;
+    min-width: 0;
 }
 
-/* ===== Collapsed: только иконки ===== */
-@media (min-width: 992px) {
-    html.crewdev-aside-collapsed > .container-fluid > .row > .aside,
-    body.crewdev-aside-collapsed > .container-fluid > .row > .aside,
-    html.crewdev-aside-collapsed .aside,
-    body.crewdev-aside-collapsed .aside {
-        flex: 0 0 4.5rem !important;
-        width: 4.5rem !important;
-        max-width: 4.5rem !important;
-        min-width: 4.5rem !important;
-        overflow-x: hidden !important;
+@media (max-width: 767.98px) {
+    .workspace {
+        padding: 12px 14px 24px;
     }
-
-    html.crewdev-aside-collapsed .aside .aside-collapse,
-    body.crewdev-aside-collapsed .aside .aside-collapse {
-        overflow-x: hidden !important;
-        width: 100%;
-    }
-
-    html.crewdev-aside-collapsed .crewdev-aside-brand-wrap,
-    body.crewdev-aside-collapsed .crewdev-aside-brand-wrap {
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 0.85rem 0.25rem 0.55rem;
-        gap: 0.45rem;
-    }
-
-    html.crewdev-aside-collapsed .crewdev-aside-brand,
-    body.crewdev-aside-collapsed .crewdev-aside-brand {
-        display: none !important;
-    }
-
-    html.crewdev-aside-collapsed .crewdev-aside-toggle,
-    body.crewdev-aside-collapsed .crewdev-aside-toggle {
-        transform: rotate(180deg);
-    }
-
-    /* Заголовки секций */
-    html.crewdev-aside-collapsed .aside .nav-heading,
-    body.crewdev-aside-collapsed .aside .nav-heading,
-    html.crewdev-aside-collapsed .aside .nav-item > .nav-heading,
-    body.crewdev-aside-collapsed .aside .nav-item > .nav-heading,
-    html.crewdev-aside-collapsed .aside .nav-item.mt-3,
-    body.crewdev-aside-collapsed .aside .nav-item.mt-3 {
-        display: none !important;
-    }
-
-    /* Пункт меню: только иконка */
-    html.crewdev-aside-collapsed .aside a.nav-link,
-    body.crewdev-aside-collapsed .aside a.nav-link {
-        display: flex !important;
-        justify-content: center !important;
-        align-items: center !important;
-        gap: 0 !important;
-        padding: 0.75rem 0 !important;
-        margin: 0 !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        overflow: hidden !important;
-        white-space: nowrap !important;
-        text-indent: 0 !important;
-    }
-
-    /* Подпись пункта (обёртка из JS + любые лишние span) */
-    html.crewdev-aside-collapsed .aside a.nav-link .crewdev-nav-label,
-    body.crewdev-aside-collapsed .aside a.nav-link .crewdev-nav-label,
-    html.crewdev-aside-collapsed .aside a.nav-link .badge,
-    body.crewdev-aside-collapsed .aside a.nav-link .badge,
-    html.crewdev-aside-collapsed .aside a.nav-link > span:not(.icon):not([class*="bi"]),
-    body.crewdev-aside-collapsed .aside a.nav-link > span:not(.icon):not([class*="bi"]) {
-        display: none !important;
-        width: 0 !important;
-        height: 0 !important;
-        overflow: hidden !important;
-        position: absolute !important;
-        visibility: hidden !important;
-    }
-
-    html.crewdev-aside-collapsed .aside a.nav-link .icon,
-    body.crewdev-aside-collapsed .aside a.nav-link .icon,
-    html.crewdev-aside-collapsed .aside a.nav-link svg,
-    body.crewdev-aside-collapsed .aside a.nav-link svg,
-    html.crewdev-aside-collapsed .aside a.nav-link > i,
-    body.crewdev-aside-collapsed .aside a.nav-link > i,
-    html.crewdev-aside-collapsed .aside a.nav-link [class*="bi"],
-    body.crewdev-aside-collapsed .aside a.nav-link [class*="bi"] {
-        display: inline-flex !important;
-        visibility: visible !important;
-        position: static !important;
-        width: 1.35rem !important;
-        height: 1.35rem !important;
-        min-width: 1.35rem !important;
-        min-height: 1.35rem !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        flex: 0 0 auto !important;
-        font-size: 1.2rem !important;
-        line-height: 1 !important;
-        opacity: 1 !important;
-    }
-
-    /* Профиль снизу — только аватар */
-    html.crewdev-aside-collapsed .aside .crewdev-nav-label,
-    body.crewdev-aside-collapsed .aside .crewdev-nav-label {
-        display: none !important;
-    }
-}
-
-@media (max-width: 991.98px) {
-    .crewdev-aside-toggle { display: none !important; }
-}
-
-/* Скрыть дефолтный футер Orchid (MIT) */
-body .text-center.user-select-none.my-4.d-none.d-lg-block,
-body .text-center.user-select-none.my-4,
-body .workspace > div.text-center.user-select-none,
-body .aside + * .text-center.user-select-none.my-4 {
-    display: none !important;
-    visibility: hidden !important;
-    height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    pointer-events: none !important;
 }
 
 @media (min-width: 1200px) {
-    html {
-        height: 100%;
-        overflow: hidden;
-    }
-
+    html,
     body {
         height: 100%;
         overflow: hidden;
@@ -276,6 +290,9 @@ body .aside + * .text-center.user-select-none.my-4 {
     }
 
     body > .container-fluid > .row > .aside {
+        flex: 0 0 var(--cd-sidebar-w, 244px);
+        width: var(--cd-sidebar-w, 244px);
+        max-width: var(--cd-sidebar-w, 244px);
         height: 100% !important;
         min-height: 0 !important;
         max-height: 100%;
@@ -286,6 +303,8 @@ body .aside + * .text-center.user-select-none.my-4 {
     }
 
     body > .container-fluid > .row > .aside > .aside-collapse {
+        display: flex !important;
+        flex-direction: column;
         flex: 1 1 auto;
         min-height: 0;
         overflow-x: hidden;
@@ -294,18 +313,233 @@ body .aside + * .text-center.user-select-none.my-4 {
         -webkit-overflow-scrolling: touch;
     }
 
+    body > .container-fluid > .row > .aside > .aside-collapse > ul.nav {
+        flex: 1 1 auto;
+        padding-bottom: 12px;
+    }
+
     body > .container-fluid > .row > .col-xxl,
     body > .container-fluid > .row > .col-xl-9 {
+        flex: 1 1 0%;
+        width: auto;
+        max-width: none;
+        min-width: 0;
         height: 100%;
         min-height: 0;
         overflow-x: hidden;
         overflow-y: auto;
         overscroll-behavior: contain;
         -webkit-overflow-scrolling: touch;
+        padding-left: 0;
+        padding-right: 0;
     }
 
     body > .container-fluid > .row > .col-xl-9.mx-auto {
         margin-left: 0 !important;
         margin-right: 0 !important;
     }
+
+    /* Hide Orchid spacer so footer sits cleanly at the bottom */
+    .aside .to-top {
+        margin-top: 0 !important;
+        flex: 0 0 auto !important;
+        height: auto !important;
+    }
+}
+
+/* ===== Collapsed Sidebar (Desktop Icon Rail) ===== */
+@media (min-width: 992px) {
+    html.crewdev-aside-collapsed > .container-fluid > .row > .aside,
+    body.crewdev-aside-collapsed > .container-fluid > .row > .aside,
+    html.crewdev-aside-collapsed .aside,
+    body.crewdev-aside-collapsed .aside {
+        flex: 0 0 var(--cd-sidebar-collapsed-w, 60px) !important;
+        width: var(--cd-sidebar-collapsed-w, 60px) !important;
+        max-width: var(--cd-sidebar-collapsed-w, 60px) !important;
+        min-width: var(--cd-sidebar-collapsed-w, 60px) !important;
+        overflow: hidden !important;
+    }
+
+    html.crewdev-aside-collapsed .aside .aside-collapse,
+    body.crewdev-aside-collapsed .aside .aside-collapse {
+        overflow-x: hidden !important;
+        scrollbar-gutter: auto;
+        width: 100%;
+    }
+
+    html.crewdev-aside-collapsed .crewdev-aside-brand-wrap,
+    body.crewdev-aside-collapsed .crewdev-aside-brand-wrap {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    html.crewdev-aside-collapsed .crewdev-aside-brand,
+    body.crewdev-aside-collapsed .crewdev-aside-brand {
+        display: none !important;
+    }
+
+    html.crewdev-aside-collapsed .crewdev-aside-toggle,
+    body.crewdev-aside-collapsed .crewdev-aside-toggle {
+        transform: rotate(180deg);
+    }
+
+    /* Section headings & dividers */
+    html.crewdev-aside-collapsed .aside .nav-heading,
+    body.crewdev-aside-collapsed .aside .nav-heading,
+    html.crewdev-aside-collapsed .aside .nav-item > .nav-heading,
+    body.crewdev-aside-collapsed .aside .nav-item > .nav-heading,
+    html.crewdev-aside-collapsed .aside .nav-item.mt-3,
+    body.crewdev-aside-collapsed .aside .nav-item.mt-3 {
+        display: none !important;
+    }
+
+    html.crewdev-aside-collapsed .aside a.nav-link,
+    body.crewdev-aside-collapsed .aside a.nav-link {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        gap: 0 !important;
+        padding: 9px 0 !important;
+        margin: 2px 8px !important;
+        width: auto !important;
+        overflow: visible !important;
+        white-space: nowrap !important;
+        position: relative !important;
+    }
+
+    /* Hide text labels in collapsed rail */
+    html.crewdev-aside-collapsed .aside a.nav-link .crewdev-nav-label,
+    body.crewdev-aside-collapsed .aside a.nav-link .crewdev-nav-label,
+    html.crewdev-aside-collapsed .aside a.nav-link > span:not(.icon):not(.badge):not([class*="bi"]),
+    body.crewdev-aside-collapsed .aside a.nav-link > span:not(.icon):not(.badge):not([class*="bi"]) {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        overflow: hidden !important;
+        position: absolute !important;
+        visibility: hidden !important;
+    }
+
+    /* Show unread badge as a crisp Indigo dot on collapsed icons */
+    html.crewdev-aside-collapsed .aside a.nav-link .badge,
+    body.crewdev-aside-collapsed .aside a.nav-link .badge {
+        display: block !important;
+        visibility: visible !important;
+        position: absolute !important;
+        top: 6px !important;
+        right: 9px !important;
+        width: 8px !important;
+        height: 8px !important;
+        min-width: 8px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        font-size: 0 !important;
+        line-height: 0 !important;
+        border-radius: 50% !important;
+        border: 1.5px solid var(--cd-bg-sidebar, #F8F9FB) !important;
+        background-color: var(--cd-accent, #4F46E5) !important;
+    }
+
+    html.crewdev-aside-collapsed .aside a.nav-link .icon,
+    body.crewdev-aside-collapsed .aside a.nav-link .icon,
+    html.crewdev-aside-collapsed .aside a.nav-link svg,
+    body.crewdev-aside-collapsed .aside a.nav-link svg,
+    html.crewdev-aside-collapsed .aside a.nav-link > i,
+    body.crewdev-aside-collapsed .aside a.nav-link > i,
+    html.crewdev-aside-collapsed .aside a.nav-link [class*="bi"],
+    body.crewdev-aside-collapsed .aside a.nav-link [class*="bi"] {
+        display: inline-flex !important;
+        visibility: visible !important;
+        position: static !important;
+        width: 19px !important;
+        height: 19px !important;
+        min-width: 19px !important;
+        min-height: 19px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        flex: 0 0 auto !important;
+        opacity: 1 !important;
+    }
+
+    html.crewdev-aside-collapsed .aside .crewdev-nav-label,
+    body.crewdev-aside-collapsed .aside .crewdev-nav-label {
+        display: none !important;
+    }
+
+    /* Hide Scroll to top in collapsed rail */
+    html.crewdev-aside-collapsed .aside .to-top,
+    body.crewdev-aside-collapsed .aside .to-top {
+        display: none !important;
+    }
+}
+
+/* ===== Mobile Topbar ===== */
+@media (max-width: 1199.98px) {
+    .aside,
+    .aside.bg-dark {
+        border-right: 0;
+        border-bottom: 1px solid var(--cd-border, #E2E5EB);
+    }
+
+    .aside > header {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: var(--cd-topbar-h, 52px);
+        padding: 8px 14px !important;
+    }
+
+    .aside .header-toggler {
+        color: var(--cd-text-primary, #111827) !important;
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+        text-decoration: none !important;
+        display: flex !important;
+        align-items: center;
+    }
+
+    .aside .header-toggler .icon-menu,
+    .aside .header-toggler svg {
+        flex: 0 0 auto;
+        color: var(--cd-text-secondary, #4B5563);
+    }
+
+    .aside .header-toggler span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 14.5px;
+        font-weight: 600;
+        color: var(--cd-text-primary, #111827);
+    }
+
+    .aside .header-brand {
+        flex: 0 0 auto;
+        text-decoration: none !important;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .crewdev-aside-toggle {
+        display: none !important;
+    }
+}
+
+/* Hide default Orchid MIT footer */
+body .text-center.user-select-none.my-4.d-none.d-lg-block,
+body .text-center.user-select-none.my-4,
+body .workspace > div.text-center.user-select-none,
+body .aside + * .text-center.user-select-none.my-4 {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
 }

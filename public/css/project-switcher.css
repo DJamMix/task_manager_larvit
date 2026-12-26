@@ -1,23 +1,47 @@
 .project-switcher__label {
-    letter-spacing: .04em;
-    font-size: .7rem;
+    color: var(--cd-text-tertiary, #6B7280) !important;
+    letter-spacing: 0.04em;
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.project-switcher__reset {
+    color: var(--cd-text-tertiary, #6B7280);
+    font-size: 11px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    margin-left: 8px;
+    transition: color var(--cd-transition-fast, 120ms);
+}
+.project-switcher__reset:hover {
+    color: var(--cd-accent, #4F46E5);
 }
 
 .project-switcher__select {
-    background-color: rgba(255, 255, 255, 0.08) !important;
-    border: 1px solid rgba(255, 255, 255, 0.18) !important;
-    color: #fff !important;
-    font-size: 0.875rem;
+    background-color: var(--cd-bg-surface, #FFFFFF) !important;
+    border: 1px solid var(--cd-border, #E2E5EB) !important;
+    border-radius: var(--cd-radius-md, 8px) !important;
+    color: var(--cd-text-primary, #111827) !important;
+    font-size: 13px !important;
+    font-weight: 500;
+    height: 34px;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%236B7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+}
+
+.project-switcher__select:hover {
+    border-color: var(--cd-border-strong, #CBD1DC) !important;
 }
 
 .project-switcher__select:focus {
-    border-color: rgba(13, 110, 253, 0.65) !important;
-    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+    border-color: var(--cd-accent, #4F46E5) !important;
+    box-shadow: var(--cd-focus-ring, 0 0 0 3px rgba(79, 70, 229, 0.16)) !important;
 }
 
 .project-switcher__select option {
-    color: #212529;
-    background: #fff;
+    color: var(--cd-text-primary, #111827);
+    background: var(--cd-bg-surface, #FFFFFF);
 }
 
 .project-switcher__compact {
@@ -29,20 +53,23 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    margin: 0.65rem auto 0.25rem;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #fff;
+    width: 36px;
+    height: 36px;
+    margin: 8px auto 4px;
+    border: 1px solid var(--cd-border, #E2E5EB);
+    border-radius: var(--cd-radius-md, 8px);
+    background: var(--cd-bg-surface, #FFFFFF);
+    color: var(--cd-text-secondary, #4B5563);
     cursor: pointer;
     padding: 0;
+    transition: background-color var(--cd-transition-fast, 120ms),
+                border-color var(--cd-transition-fast, 120ms),
+                color var(--cd-transition-fast, 120ms);
 }
 .project-switcher__btn:hover {
-    background: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.4);
-    color: #fff;
+    background: var(--cd-bg-subtle, #F1F3F6);
+    border-color: var(--cd-border-strong, #CBD1DC);
+    color: var(--cd-text-primary, #111827);
 }
 .project-switcher__dot {
     position: absolute;
@@ -51,8 +78,8 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #3b82f6;
-    box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.55);
+    background: var(--cd-accent, #4F46E5);
+    box-shadow: 0 0 0 2px var(--cd-bg-surface, #FFFFFF);
 }
 
 /* Свёрнутое меню: только кнопка проекта */
@@ -133,8 +160,8 @@
 
 .crewdev-profile__name {
     display: block;
-    color: #fff;
-    font-size: 0.86rem;
+    color: var(--cd-text-primary, #111827);
+    font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -143,8 +170,8 @@
 
 .crewdev-profile__sub {
     display: block;
-    color: rgba(255, 255, 255, 0.55);
-    font-size: 0.72rem;
+    color: var(--cd-text-tertiary, #6B7280);
+    font-size: 11.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -164,6 +191,12 @@
 .crewdev-profile__notify button {
     overflow: visible !important;
     position: relative;
+    color: var(--cd-text-secondary, #4B5563) !important;
+}
+.crewdev-profile__notify > a:hover,
+.crewdev-profile__notify .btn:hover,
+.crewdev-profile__notify button:hover {
+    color: var(--cd-text-primary, #111827) !important;
 }
 
 /* Красная точка вместо большого badge */
@@ -184,9 +217,9 @@
     left: auto !important;
     transform: none !important;
     translate: none !important;
-    border: 1.5px solid #1c1b22 !important;
+    border: 1.5px solid var(--cd-bg-sidebar, #F8F9FB) !important;
     box-shadow: none !important;
-    background: #ef4444 !important;
+    background: var(--cd-danger, #DC2626) !important;
     z-index: 2;
 }
 .crewdev-profile__notify [data-notification-target="badge"] svg,
@@ -194,7 +227,22 @@
     display: none !important;
 }
 
-/* ===== Search compact ===== */
+/* ===== Search input & compact ===== */
+.crewdev-search__input {
+    background-color: var(--cd-bg-surface, #FFFFFF) !important;
+    border: 1px solid var(--cd-border, #E2E5EB) !important;
+    border-radius: var(--cd-radius-md, 8px) !important;
+    color: var(--cd-text-primary, #111827) !important;
+    font-size: 13px !important;
+    height: 34px;
+}
+.crewdev-search__input::placeholder {
+    color: var(--cd-text-tertiary, #6B7280) !important;
+}
+.crewdev-search .input-icon-addon {
+    color: var(--cd-text-tertiary, #6B7280) !important;
+}
+
 .crewdev-search__compact {
     display: none;
 }
@@ -203,20 +251,23 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 36px;
+    height: 36px;
     margin: 0 auto;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #fff;
+    border: 1px solid var(--cd-border, #E2E5EB);
+    border-radius: var(--cd-radius-md, 8px);
+    background: var(--cd-bg-surface, #FFFFFF);
+    color: var(--cd-text-secondary, #4B5563);
     cursor: pointer;
     padding: 0;
+    transition: background-color var(--cd-transition-fast, 120ms),
+                border-color var(--cd-transition-fast, 120ms),
+                color var(--cd-transition-fast, 120ms);
 }
 .crewdev-search__btn:hover {
-    background: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.4);
-    color: #fff;
+    background: var(--cd-bg-subtle, #F1F3F6);
+    border-color: var(--cd-border-strong, #CBD1DC);
+    color: var(--cd-text-primary, #111827);
 }
 
 @media (min-width: 992px) {
@@ -303,8 +354,12 @@
 }
 
 .project-context-banner {
-    border-left: 4px solid #0d6efd;
-    background: linear-gradient(90deg, rgba(13, 110, 253, 0.08), transparent);
+    border: 1px solid var(--cd-accent-border, #C7D2FE);
+    border-left: 3px solid var(--cd-accent, #4F46E5);
+    border-radius: var(--cd-radius-md, 8px);
+    background: var(--cd-accent-soft, #EEF2FF);
+    color: var(--cd-text-primary, #111827);
+    font-size: 13px;
 }
 
 .time-preset-btn {
