@@ -10,6 +10,14 @@ class TelegramController extends Controller
 {
     public function webhook(Request $request)
     {
+        $secret = (string) config('services.telegram.webhook_secret', '');
+        if ($secret !== '') {
+            $header = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
+            if (!hash_equals($secret, $header)) {
+                abort(403, 'Invalid webhook secret');
+            }
+        }
+
         $data = $request->input();
 
         if (!isset($data['message'])) {

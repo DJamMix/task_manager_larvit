@@ -124,6 +124,9 @@ class BotService
         }
         if (array_key_exists('webhook_url', $data)) {
             $url = trim((string) ($data['webhook_url'] ?? ''));
+            if ($url !== '') {
+                $this->assertSafeWebhookUrl($url);
+            }
             $bot->webhook_url = $url !== '' ? $url : null;
             if ($bot->webhook_url) {
                 $bot->webhook_error_count = 0;
@@ -533,6 +536,8 @@ class BotService
             abort(400, 'Bad webhook url');
         }
 
+        $this->assertSafeWebhookUrl($url);
+
         $bot->forceFill([
             'webhook_url' => $url,
             'webhook_secret' => $secret ?: $bot->webhook_secret,
@@ -542,6 +547,51 @@ class BotService
         ])->save();
 
         return $this->webhookInfo($bot);
+    }
+
+    public function assertSafeWebhookUrl(string $url): void
+    {
+        $parts = parse_url($url);
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower(trim((string) ($parts['host'] ?? ''), '[]'));
+
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+            throw ValidationException::withMessages([
+                'webhook_url' => 'Недопустимый URL вебхука (разрешены только http/https).',
+            ]);
+        }
+
+        if ($host === 'localhost' || str_ends_with($host, '.localhost') || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
+            throw ValidationException::withMessages([
+                'webhook_url' => 'Внутренние адреса для webhook_url запрещены.',
+            ]);
+        }
+
+        $ips = [];
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            $ips[] = $host;
+        } else {
+            $resolved = @gethostbynamel($host);
+            if (is_array($resolved)) {
+                $ips = array_merge($ips, $resolved);
+            }
+            $aaaa = @dns_get_record($host, DNS_AAAA);
+            if (is_array($aaaa)) {
+                foreach ($aaaa as $rec) {
+                    if (!empty($rec['ipv6'])) {
+                        $ips[] = (string) $rec['ipv6'];
+                    }
+                }
+            }
+        }
+
+        foreach ($ips as $ip) {
+            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                throw ValidationException::withMessages([
+                    'webhook_url' => 'Webhook URL не может указывать на локальный или приватный IP-адрес.',
+                ]);
+            }
+        }
     }
 
     public function webhookInfo(Bot $bot): array
@@ -618,6 +668,18 @@ class BotService
             return;
         }
 
+        try {
+            $this->assertSafeWebhookUrl((string) $bot->webhook_url);
+        } catch (\Throwable $e) {
+            $bot->forceFill([
+                'webhook_error_count' => $bot->webhook_error_count + 1,
+                'webhook_last_error' => $e->getMessage(),
+                'webhook_last_error_at' => now(),
+            ])->save();
+
+            return;
+        }
+
         $body = array_merge(['update_id' => (int) $update->id], $update->payload ?? []);
         $headers = ['Accept' => 'application/json'];
         if ($bot->webhook_secret) {
@@ -626,6 +688,7 @@ class BotService
 
         try {
             $response = Http::timeout(8)
+                ->withoutRedirecting()
                 ->withHeaders($headers)
                 ->post($bot->webhook_url, $body);
 
