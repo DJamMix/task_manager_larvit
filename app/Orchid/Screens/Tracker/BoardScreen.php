@@ -3,6 +3,7 @@
 namespace App\Orchid\Screens\Tracker;
 
 use App\CoreLayer\Enums\TaskPriorityEnum;
+use App\CoreLayer\Enums\TaskTypeEnum;
 use App\Models\Board;
 use App\Models\Project;
 use App\Models\Sprint;
@@ -141,19 +142,27 @@ class BoardScreen extends Screen
                 'name' => $col->displayName(),
                 'color' => $col->status?->color ?? '#64748b',
                 'wip_limit' => $col->wip_limit,
-                'tasks' => $colTasks->values()->map(fn ($t) => [
-                    'id' => $t->id,
-                    'key' => $t->displayKey(),
-                    'name' => $t->name,
-                    'priority' => $t->priority,
-                    'type' => $t->type_task,
-                    'executor' => $t->executor?->displayName(),
-                    'executor_initials' => $t->executor?->avatarInitials(),
-                    'executor_color' => $t->executor?->avatarColor(),
-                    'executor_avatar' => $t->executor?->avatarUrl() ?: '',
-                    'url' => $taskUrl($t),
-                    'status_id' => $t->status_id,
-                ])->all(),
+                'tasks' => $colTasks->values()->map(function ($t) use ($taskUrl) {
+                    $prioEnum = TaskPriorityEnum::tryFrom((string) $t->priority);
+                    $typeEnum = TaskTypeEnum::tryFrom((string) $t->type_task);
+
+                    return [
+                        'id' => $t->id,
+                        'key' => $t->displayKey(),
+                        'name' => $t->name,
+                        'priority' => $t->priority,
+                        'priority_code' => $prioEnum?->code(),
+                        'priority_label' => $prioEnum?->label(),
+                        'type' => $t->type_task,
+                        'type_label' => $typeEnum?->label(),
+                        'executor' => $t->executor?->displayName(),
+                        'executor_initials' => $t->executor?->avatarInitials(),
+                        'executor_color' => $t->executor?->avatarColor(),
+                        'executor_avatar' => $t->executor?->avatarUrl() ?: '',
+                        'url' => $taskUrl($t),
+                        'status_id' => $t->status_id,
+                    ];
+                })->all(),
             ];
         })->values()->all();
 
@@ -209,11 +218,7 @@ class BoardScreen extends Screen
             'filter_priorities' => collect(TaskPriorityEnum::cases())->mapWithKeys(
                 fn (TaskPriorityEnum $p) => [$p->value => method_exists($p, 'label') ? $p->label() : $p->value]
             )->all(),
-            'filter_types' => [
-                'feature' => 'Задача',
-                'bug' => 'Ошибка',
-                'improvement' => 'Улучшение',
-            ],
+            'filter_types' => TaskTypeEnum::options(),
             'filter_assignees' => $employees->map(fn (User $u) => [
                 'id' => $u->id,
                 'name' => $u->displayName(),
@@ -412,12 +417,19 @@ class BoardScreen extends Screen
         }
 
         return [
-            Link::make('Спринты')->route('platform.systems.sprints')->icon('bs.lightning-charge'),
-            Link::make('Workflow')->route('platform.systems.workflow')->icon('bs.diagram-3'),
+            Link::make('Спринты')
+                ->route('platform.systems.sprints')
+                ->icon('bs.lightning-charge')
+                ->class('btn btn-default'),
+            Link::make('Workflow')
+                ->route('platform.systems.workflow')
+                ->icon('bs.diagram-3')
+                ->class('btn btn-default'),
             ModalToggle::make('Создать доску')
                 ->modal('createBoardModal')
                 ->method('createBoard')
-                ->icon('bs.plus-lg'),
+                ->icon('bs.plus-lg')
+                ->class('btn btn-primary'),
         ];
     }
 

@@ -57,6 +57,14 @@
         || filled($filters['type'] ?? null)
         || filled($filters['sprint'] ?? null)
         || ($assignee !== $defaultAssignee && $assignee !== 'me');
+
+    $activeAdvancedCount = collect([
+        filled($filters['queue'] ?? null),
+        filled($filters['type'] ?? null),
+        filled($filters['project'] ?? null),
+        filled($filters['priority'] ?? null),
+        $canManage && ctype_digit((string) $assignee),
+    ])->filter()->count();
 @endphp
 
 <div class="yt-board {{ $canManage ? 'yt-board--manage' : 'yt-board--readonly' }}"
@@ -98,10 +106,10 @@
             <input type="hidden" name="board" value="{{ $board->id }}">
         @endif
 
-        {{-- Строка 1: поиск + тулбар --}}
+        {{-- Строка 1: компактный тулбар (поиск + быстрые фильтры + спринт + кнопка фильтров) --}}
         <div class="yt-filters__toolbar">
             <label class="yt-filters__search">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M7.5 1a6.5 6.5 0 0 1 5.097 10.535l2.934 2.935-1.06 1.06-2.935-2.934A6.5 6.5 0 1 1 7.5 1m0 1.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10" clip-rule="evenodd"/>
                 </svg>
                 <input type="search"
@@ -112,25 +120,81 @@
                        id="yt-filter-q">
             </label>
 
+            <div class="yt-quick-filters" role="group" aria-label="Быстрые фильтры">
+                <a href="{{ $boardUrl(['assignee' => 'me'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
+                   class="yt-qf {{ $assignee === 'me' && ! $activeQuickId && ! $hasAdvanced ? 'is-active' : '' }}">
+                    Мои
+                </a>
+                @if($canManage)
+                    <a href="{{ $boardUrl(['assignee' => 'all'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
+                       class="yt-qf {{ $assignee === 'all' && ! $activeQuickId && ! filled($filters['q'] ?? null) && ! filled($filters['project'] ?? null) && ! filled($filters['priority'] ?? null) && ! filled($filters['queue'] ?? null) && ! filled($filters['type'] ?? null) && ! filled($filters['sprint'] ?? null) ? 'is-active' : '' }}">
+                        Все
+                    </a>
+                    <a href="{{ $boardUrl(['assignee' => 'unassigned'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
+                       class="yt-qf {{ $assignee === 'unassigned' && ! $activeQuickId ? 'is-active' : '' }}">
+                        Без исп.
+                    </a>
+                @endif
+
+                @foreach($quickFilters as $qf)
+                    @php
+                        $qfParams = array_filter(array_merge(
+                            ['board' => $board?->id],
+                            $qf['params'] ?? []
+                        ), fn ($v) => $v !== null && $v !== '');
+                    @endphp
+                    <a href="{{ route('platform.systems.boards', $qfParams) }}"
+                       class="yt-qf {{ (string) $activeQuickId === (string) ($qf['id'] ?? '') ? 'is-active' : '' }}"
+                       title="{{ $qf['name'] ?? 'Фильтр' }}">
+                        {{ $qf['name'] ?? 'Фильтр' }}
+                    </a>
+                @endforeach
+            </div>
+
+            <label class="yt-sprint-select">
+                <select name="sprint" aria-label="Спринт">
+                    <option value="">Все спринты</option>
+                    @foreach($sprints as $sp)
+                        <option value="{{ $sp->id }}" @selected((int)($filters['sprint'] ?? 0) === (int)$sp->id)>
+                            {{ $sp->name }} ({{ $sp->statusLabel() }})
+                        </option>
+                    @endforeach
+                </select>
+            </label>
+
             <button type="button"
-                    class="yt-icon-btn {{ $hasAdvanced ? 'is-active' : '' }}"
+                    class="yt-toggle-btn {{ $activeAdvancedCount > 0 ? 'is-active' : '' }}"
                     id="yt-toggle-params"
-                    aria-expanded="true"
-                    aria-controls="yt-params"
-                    title="Фильтры">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    aria-expanded="{{ $activeAdvancedCount > 0 ? 'true' : 'false' }}"
+                    aria-controls="yt-params">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M1 3.25a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H1.75A.75.75 0 0 1 1 3.25M3 8a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 3 8m3.75 4a.75.75 0 0 0 0 1.5h2.5a.75.75 0 0 0 0-1.5z" clip-rule="evenodd"/>
                 </svg>
+                <span>Фильтры</span>
+                @if($activeAdvancedCount > 0)
+                    <span class="yt-filters__badge">{{ $activeAdvancedCount }}</span>
+                @endif
             </button>
 
-            <button type="button" class="yt-btn yt-btn--primary yt-btn--sm" id="yt-apply-filters">Применить</button>
-            <a href="{{ route('platform.systems.boards', array_filter(['board' => $board?->id, 'assignee' => $defaultAssignee])) }}"
-               class="yt-btn yt-btn--ghost yt-btn--sm"
-               title="Сбросить фильтры">Сбросить</a>
+            @if($hasAdvanced)
+                <a href="{{ route('platform.systems.boards', array_filter(['board' => $board?->id, 'assignee' => $defaultAssignee])) }}"
+                   class="yt-btn yt-btn--ghost yt-btn--sm"
+                   title="Сбросить фильтры">Сбросить</a>
+            @endif
+
+            <button type="button"
+                    class="yt-icon-btn yt-icon-btn--sm"
+                    id="yt-open-manage-filters"
+                    title="Управление сохранёнными фильтрами"
+                    aria-label="Управление фильтрами">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M7.199 2H8.8a.2.2 0 0 1 .2.2c0 1.808 1.958 2.939 3.524 2.034a.2.2 0 0 1 .271.073l.802 1.388a.2.2 0 0 1-.073.272c-1.566.904-1.566 3.164 0 4.069a.2.2 0 0 1 .073.271l-.802 1.388a.2.2 0 0 1-.271.073C10.958 10.863 9 11.993 9 13.8a.2.2 0 0 1-.199.2H7.2a.2.2 0 0 1-.2-.2c0-1.808-1.958-2.938-3.524-2.034a.2.2 0 0 1-.272-.073l-.8-1.388a.2.2 0 0 1 .072-.271c1.566-.905 1.566-3.165 0-4.07a.2.2 0 0 1-.073-.27l.801-1.389a.2.2 0 0 1 .272-.072C5.042 5.138 7 4.007 7 2.199c0-.11.089-.199.199-.199M5.5 2.2c0-.94.76-1.7 1.699-1.7H8.8c.94 0 1.7.76 1.7 1.7a.85.85 0 0 0 1.274.735 1.7 1.7 0 0 1 2.32.622l.802 1.388c.469.813.19 1.851-.622 2.32a.85.85 0 0 0 0 1.472 1.7 1.7 0 0 1 .622 2.32l-.802 1.388a1.7 1.7 0 0 1-2.32.622.85.85 0 0 0-1.274.735c0 .939-.76 1.7-1.699 1.7H7.2a1.7 1.7 0 0 1-1.699-1.7.85.85 0 0 0-1.274-.735 1.7 1.7 0 0 1-2.32-.622l-.802-1.388a1.7 1.7 0 0 1 .622-2.32.85.85 0 0 0 0-1.471 1.7 1.7 0 0 1-.622-2.32l.801-1.389a1.7 1.7 0 0 1 2.32-.622A.85.85 0 0 0 5.5 2.2m4 5.8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0" clip-rule="evenodd"/>
+                </svg>
+            </button>
         </div>
 
-        {{-- Строка 2: чипы полей (как в Трекере) --}}
-        <div class="yt-filters__params" id="yt-params">
+        {{-- Строка 2: раскрываемые параметры фильтрации --}}
+        <div class="yt-filters__params" id="yt-params" data-has-active="{{ $activeAdvancedCount > 0 ? '1' : '0' }}" @if($activeAdvancedCount === 0) hidden @endif>
             <div class="yt-fchip {{ filled($filters['queue'] ?? null) ? 'has-value' : '' }}">
                 <span class="yt-fchip__name">Очередь</span>
                 <select name="queue" class="yt-fchip__select" aria-label="Очередь">
@@ -160,7 +224,7 @@
             </div>
 
             @if($canManage)
-                <div class="yt-fchip has-value">
+                <div class="yt-fchip {{ ctype_digit((string) $assignee) ? 'has-value' : '' }}">
                     <span class="yt-fchip__name">Исполнитель</span>
                     <select name="assignee" class="yt-fchip__select" aria-label="Исполнитель">
                         <option value="me" @selected($assignee === 'me')>Я</option>
@@ -199,70 +263,16 @@
                 @endif
             </div>
 
-            <button type="button"
-                    class="yt-btn yt-btn--flat yt-btn--sm"
-                    id="yt-open-save-filter"
-                    title="Сохранить выбранные фильтры">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M3 11.5A1.5 1.5 0 0 0 4.5 13v-2.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V13a1.5 1.5 0 0 0 1.5-1.5V6.036a1 1 0 0 0-.293-.708l-2.035-2.035A1 1 0 0 0 9.964 3H6v1a.5.5 0 0 0 .5.5h3a.75.75 0 0 1 0 1.5h-3a2 2 0 0 1-2-2V3A1.5 1.5 0 0 0 3 4.5zm-1.5 0a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3V6.036a2.5 2.5 0 0 0-.732-1.768l-2.036-2.036A2.5 2.5 0 0 0 9.964 1.5H4.5a3 3 0 0 0-3 3zm8.5-1V13H6v-2.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5" clip-rule="evenodd"/>
-                </svg>
-                Сохранить
-            </button>
-        </div>
-
-        {{-- Строка 3: спринт + быстрые фильтры --}}
-        <div class="yt-filters__bottom">
-            <label class="yt-sprint-select">
-                <select name="sprint" aria-label="Спринт">
-                    <option value="">Все спринты</option>
-                    @foreach($sprints as $sp)
-                        <option value="{{ $sp->id }}" @selected((int)($filters['sprint'] ?? 0) === (int)$sp->id)>
-                            {{ $sp->name }} ({{ $sp->statusLabel() }})
-                        </option>
-                    @endforeach
-                </select>
-            </label>
-
-            <div class="yt-filters__bottom-divider" aria-hidden="true"></div>
-
-            <div class="yt-quick-filters" role="group" aria-label="Быстрые фильтры">
-                <a href="{{ $boardUrl(['assignee' => 'me'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
-                   class="yt-qf {{ $assignee === 'me' && ! $activeQuickId && ! $hasAdvanced ? 'is-active' : '' }}">
-                    Мои задачи
-                </a>
-                @if($canManage)
-                    <a href="{{ $boardUrl(['assignee' => 'all'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
-                       class="yt-qf {{ $assignee === 'all' && ! $activeQuickId && ! filled($filters['q'] ?? null) && ! filled($filters['project'] ?? null) && ! filled($filters['priority'] ?? null) && ! filled($filters['queue'] ?? null) && ! filled($filters['type'] ?? null) && ! filled($filters['sprint'] ?? null) ? 'is-active' : '' }}">
-                        Все задачи
-                    </a>
-                    <a href="{{ $boardUrl(['assignee' => 'unassigned'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
-                       class="yt-qf {{ $assignee === 'unassigned' && ! $activeQuickId ? 'is-active' : '' }}">
-                        Без исполнителя
-                    </a>
-                @endif
-
-                @foreach($quickFilters as $qf)
-                    @php
-                        $qfParams = array_filter(array_merge(
-                            ['board' => $board?->id],
-                            $qf['params'] ?? []
-                        ), fn ($v) => $v !== null && $v !== '');
-                    @endphp
-                    <a href="{{ route('platform.systems.boards', $qfParams) }}"
-                       class="yt-qf {{ (string) $activeQuickId === (string) ($qf['id'] ?? '') ? 'is-active' : '' }}"
-                       title="{{ $qf['name'] ?? 'Фильтр' }}">
-                        {{ $qf['name'] ?? 'Фильтр' }}
-                    </a>
-                @endforeach
-
+            <div class="yt-filters__params-actions">
+                <button type="button" class="yt-btn yt-btn--primary yt-btn--sm" id="yt-apply-filters">Применить</button>
                 <button type="button"
-                        class="yt-icon-btn yt-icon-btn--sm"
-                        id="yt-open-manage-filters"
-                        title="Управление фильтрами"
-                        aria-label="Управление фильтрами">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                        <path fill-rule="evenodd" d="M7.199 2H8.8a.2.2 0 0 1 .2.2c0 1.808 1.958 2.939 3.524 2.034a.2.2 0 0 1 .271.073l.802 1.388a.2.2 0 0 1-.073.272c-1.566.904-1.566 3.164 0 4.069a.2.2 0 0 1 .073.271l-.802 1.388a.2.2 0 0 1-.271.073C10.958 10.863 9 11.993 9 13.8a.2.2 0 0 1-.199.2H7.2a.2.2 0 0 1-.2-.2c0-1.808-1.958-2.938-3.524-2.034a.2.2 0 0 1-.272-.073l-.8-1.388a.2.2 0 0 1 .072-.271c1.566-.905 1.566-3.165 0-4.07a.2.2 0 0 1-.073-.27l.801-1.389a.2.2 0 0 1 .272-.072C5.042 5.138 7 4.007 7 2.199c0-.11.089-.199.199-.199M5.5 2.2c0-.94.76-1.7 1.699-1.7H8.8c.94 0 1.7.76 1.7 1.7a.85.85 0 0 0 1.274.735 1.7 1.7 0 0 1 2.32.622l.802 1.388c.469.813.19 1.851-.622 2.32a.85.85 0 0 0 0 1.472 1.7 1.7 0 0 1 .622 2.32l-.802 1.388a1.7 1.7 0 0 1-2.32.622.85.85 0 0 0-1.274.735c0 .939-.76 1.7-1.699 1.7H7.2a1.7 1.7 0 0 1-1.699-1.7.85.85 0 0 0-1.274-.735 1.7 1.7 0 0 1-2.32-.622l-.802-1.388a1.7 1.7 0 0 1 .622-2.32.85.85 0 0 0 0-1.471 1.7 1.7 0 0 1-.622-2.32l.801-1.389a1.7 1.7 0 0 1 2.32-.622A.85.85 0 0 0 5.5 2.2m4 5.8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0" clip-rule="evenodd"/>
+                        class="yt-btn yt-btn--flat yt-btn--sm"
+                        id="yt-open-save-filter"
+                        title="Сохранить выбранные фильтры">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M3 11.5A1.5 1.5 0 0 0 4.5 13v-2.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V13a1.5 1.5 0 0 0 1.5-1.5V6.036a1 1 0 0 0-.293-.708l-2.035-2.035A1 1 0 0 0 9.964 3H6v1a.5.5 0 0 0 .5.5h3a.75.75 0 0 1 0 1.5h-3a2 2 0 0 1-2-2V3A1.5 1.5 0 0 0 3 4.5zm-1.5 0a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3V6.036a2.5 2.5 0 0 0-.732-1.768l-2.036-2.036A2.5 2.5 0 0 0 9.964 1.5H4.5a3 3 0 0 0-3 3zm8.5-1V13H6v-2.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5" clip-rule="evenodd"/>
                     </svg>
+                    Сохранить
                 </button>
             </div>
         </div>
@@ -286,21 +296,26 @@
                         @endif
                     </header>
                     <div class="yt-col__list" data-dropzone="1">
-                        @foreach($col['tasks'] as $card)
+                        @forelse($col['tasks'] as $card)
                             <article class="yt-card"
                                      @if($canManage) draggable="true" @endif
                                      data-task-id="{{ $card['id'] }}"
                                      data-status-id="{{ $card['status_id'] }}">
                                 <div class="yt-card__top">
                                     <a class="yt-card__key" href="{{ $card['url'] }}">{{ $card['key'] }}</a>
-                                    @if($card['type'])
-                                        <span class="yt-card__type yt-card__type--{{ $card['type'] }}">{{ $card['type'] }}</span>
+                                    @if(!empty($card['type']) && $card['type'] !== 'default')
+                                        <span class="yt-card__type yt-card__type--{{ $card['type'] }}">{{ $card['type_label'] ?: $card['type'] }}</span>
                                     @endif
                                 </div>
                                 <a class="yt-card__title" href="{{ $card['url'] }}">{{ $card['name'] }}</a>
                                 <div class="yt-card__foot">
-                                    @if($card['priority'])
-                                        <span class="yt-card__prio yt-card__prio--{{ $card['priority'] }}">{{ $card['priority'] }}</span>
+                                    @if(!empty($card['priority']))
+                                        <span class="yt-card__prio yt-card__prio--{{ $card['priority'] }}">
+                                            @if(!empty($card['priority_code']))
+                                                <span class="yt-card__prio-code">{{ $card['priority_code'] }}</span>
+                                            @endif
+                                            {{ $card['priority_label'] ?: $card['priority'] }}
+                                        </span>
                                     @else
                                         <span></span>
                                     @endif
@@ -321,7 +336,9 @@
                                     @endif
                                 </div>
                             </article>
-                        @endforeach
+                        @empty
+                            <div class="yt-col__empty">Нет задач</div>
+                        @endforelse
                     </div>
                 </section>
             @endforeach
@@ -455,17 +472,18 @@
     const params = document.getElementById('yt-params');
     const toggle = document.getElementById('yt-toggle-params');
     if (params && toggle) {
-        const key = 'yt-board-params-open';
+        const key = 'yt-board-params-open-v2';
         const saved = localStorage.getItem(key);
-        const open = saved === null ? true : saved === '1';
+        const hasActive = params.dataset.hasActive === '1';
+        const open = saved === null ? hasActive : saved === '1';
         params.hidden = !open;
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        toggle.classList.toggle('is-active', open);
+        toggle.classList.toggle('is-active', open || hasActive);
         toggle.addEventListener('click', () => {
             const next = params.hidden;
             params.hidden = !next;
             toggle.setAttribute('aria-expanded', next ? 'true' : 'false');
-            toggle.classList.toggle('is-active', next);
+            toggle.classList.toggle('is-active', next || hasActive);
             localStorage.setItem(key, next ? '1' : '0');
         });
     }
@@ -483,6 +501,8 @@
         viewport.addEventListener('wheel', (e) => {
             if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
             if (viewport.scrollWidth <= viewport.clientWidth) return;
+            const list = e.target.closest?.('.yt-col__list');
+            if (list && list.scrollHeight > list.clientHeight + 2) return;
             e.preventDefault();
             viewport.scrollLeft += e.deltaY;
         }, { passive: false });
@@ -548,7 +568,18 @@
                 } else {
                     dragCard.dataset.statusId = statusId;
                     root.querySelectorAll('.yt-col').forEach(c => {
-                        c.querySelector('.yt-col__count').textContent = c.querySelectorAll('.yt-card').length;
+                        const list = c.querySelector('.yt-col__list');
+                        const count = list.querySelectorAll('.yt-card').length;
+                        c.querySelector('.yt-col__count').textContent = count;
+                        const empty = list.querySelector('.yt-col__empty');
+                        if (count === 0 && !empty) {
+                            const div = document.createElement('div');
+                            div.className = 'yt-col__empty';
+                            div.textContent = 'Нет задач';
+                            list.appendChild(div);
+                        } else if (count > 0 && empty) {
+                            empty.remove();
+                        }
                     });
                 }
             } catch (err) {
