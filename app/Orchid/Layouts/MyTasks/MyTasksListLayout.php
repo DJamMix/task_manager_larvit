@@ -3,10 +3,8 @@
 namespace App\Orchid\Layouts\MyTasks;
 
 use App\CoreLayer\Enums\TaskPriorityEnum;
-use App\CoreLayer\Enums\TaskStatusEnum;
 use App\CoreLayer\Enums\TaskTypeEnum;
 use App\Models\Task;
-use Carbon\Carbon;
 use Orchid\Screen\Actions\DropDown;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Layouts\Table;
@@ -23,51 +21,20 @@ class MyTasksListLayout extends Table
         return [
             TD::make('name', __('task.name'))
                 ->render(function (Task $task) {
-                    $link = Link::make($task->name)
-                        ->route('platform.systems.my_tasks.view', $task->id)
-                        ->class('text-truncate d-inline-block')
-                        ->style('max-width: 200px; white-space: normal; word-break: break-word;');
+                    $url = route('platform.systems.my_tasks.view', $task->id);
+                    $key = e($task->displayKey());
+                    $bugTag = $task->type_task === TaskTypeEnum::BUG->value
+                        ? '<span class="cd-type-pill cd-type-pill--bug">Баг</span>'
+                        : '';
+                    $overdueTag = $task->isOverdue()
+                        ? '<span class="cd-type-pill cd-type-pill--overdue">Просрочено</span>'
+                        : '';
+                    $title = e($task->name);
 
-                    $html = (string) $link;
-
-                    if ($task->isOverdue()) {
-                        $html .= ' <span class="badge text-bg-danger overdue-badge">просрочено</span>';
-                    }
-
-                    return $html;
-                })
-                ->width('200px')
-                ->style('max-width: 200px'),
-
-            TD::make('type_task', 'Тип задачи')
-                ->render(function (Task $task) {
-                    $type = TaskTypeEnum::tryFrom($task->type_task);
-                    if (!$type) {
-                        return 'N/A';
-                    }
-
-                    $icon = match ($type) {
-                        TaskTypeEnum::DEFAULT => '📝',
-                        TaskTypeEnum::BUG => '🐛',
-                    };
-
-                    $badgeClass = match ($type) {
-                        TaskTypeEnum::DEFAULT => 'bg-primary',
-                        TaskTypeEnum::BUG => 'bg-danger',
-                    };
-
-                    return sprintf(
-                        '<span class="badge %s">%s %s</span>',
-                        $badgeClass,
-                        $icon,
-                        $type->label()
-                    );
-                })
-                ->align(TD::ALIGN_CENTER)
-                ->width('140px'),
+                    return "<div class=\"cd-task-cell\"><div class=\"cd-task-meta\"><span class=\"cd-task-key\">{$key}</span>{$bugTag}{$overdueTag}</div><a href=\"{$url}\" class=\"cd-task-title\" title=\"{$title}\">{$title}</a></div>";
+                }),
 
             TD::make('priority', 'Приоритет')
-                ->width('160px')
                 ->render(function (Task $task) {
                     $priority = TaskPriorityEnum::tryFrom($task->priority);
 
@@ -75,33 +42,31 @@ class MyTasksListLayout extends Table
                 }),
 
             TD::make('status', __('task.status.label'))
-                ->width('100px')
                 ->render(fn (Task $task) => view('components.task.status', ['status' => $task->status])),
 
             TD::make('project_id', __('task.project_id'))
-                ->render(fn (Task $task) => $task->project->name ?? '—'),
+                ->render(fn (Task $task) => '<span class="cd-nowrap">' . e($task->project->name ?? '—') . '</span>'),
 
             TD::make('task_category_id', __('task.task_category_id'))
-                ->render(fn (Task $task) => $task->category->name ?? '—'),
+                ->render(fn (Task $task) => '<span class="cd-nowrap">' . e($task->category->name ?? '—') . '</span>'),
 
             TD::make('hours', 'Факт / оценка')
-                ->align(TD::ALIGN_CENTER)
-                ->width('120px')
+                ->align(TD::ALIGN_RIGHT)
                 ->render(function (Task $task) {
                     $spent = number_format((float) $task->hours_spent, 1);
                     $est = (float) $task->estimation_hours > 0
                         ? number_format((float) $task->estimation_hours, 1)
                         : '—';
 
-                    return "<span title=\"Факт не влияет на оценку\">{$spent} / {$est}</span>";
+                    return "<span class=\"cd-nowrap cd-tabular text-muted\" title=\"Факт не влияет на оценку\">{$spent} / {$est}</span>";
                 }),
 
-            TD::make('actions', 'Действия')
-                ->align(TD::ALIGN_CENTER)
-                ->width('100px')
+            TD::make('actions', '')
+                ->align(TD::ALIGN_RIGHT)
+                ->width('56px')
                 ->render(function (Task $task) {
                     return DropDown::make()
-                        ->icon('bs.justify')
+                        ->icon('bs.three-dots')
                         ->list([
                             Link::make('Просмотр')
                                 ->route('platform.systems.my_tasks.view', $task)

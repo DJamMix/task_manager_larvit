@@ -38,13 +38,13 @@ class InboxScreen extends Screen
         }
 
         $awaitingEstimation = Task::query()
-            ->with(['project', 'category'])
+            ->with(['project', 'category', 'queue'])
             ->where('executor_id', $userId)
             ->where('status', TaskStatusEnum::ESTIMATION->value);
         $context->applyToTaskQuery($awaitingEstimation);
 
         $newTasks = Task::query()
-            ->with(['project', 'category'])
+            ->with(['project', 'category', 'queue'])
             ->where('executor_id', $userId)
             ->where('status', TaskStatusEnum::NEW->value);
         $context->applyToTaskQuery($newTasks);
@@ -126,30 +126,30 @@ class InboxScreen extends Screen
     {
         return [
             TD::make('name', 'Задача')
-                ->render(fn (Task $task) => Link::make($task->name)
-                    ->route('platform.systems.my_tasks.view', $task)),
+                ->render(function (Task $task) {
+                    $url = route('platform.systems.my_tasks.view', $task);
+                    $key = e($task->displayKey());
+                    $title = e($task->name);
+
+                    return "<div class=\"cd-task-cell\"><span class=\"cd-task-key\">{$key}</span><a href=\"{$url}\" class=\"cd-task-title\" title=\"{$title}\">{$title}</a></div>";
+                }),
             TD::make('project', 'Проект')
-                ->width('180px')
-                ->render(fn (Task $task) => e($task->project?->name ?? '—')),
+                ->render(fn (Task $task) => '<span class="cd-nowrap">' . e($task->project?->name ?? '—') . '</span>'),
             TD::make('priority', 'Приоритет')
-                ->width('160px')
                 ->render(function (Task $task) {
                     $priority = TaskPriorityEnum::tryFrom((string) $task->priority);
 
                     return $priority ? $priority->badgeHtml() : '—';
                 }),
             TD::make('category', 'Категория')
-                ->width('140px')
-                ->render(fn (Task $task) => e($task->category?->name ?? '—')),
+                ->render(fn (Task $task) => '<span class="cd-nowrap">' . e($task->category?->name ?? '—') . '</span>'),
             TD::make('updated_at', 'Обновлено')
-                ->width('140px')
-                ->render(fn (Task $task) => $task->updated_at?->format('d.m.Y H:i') ?? '—'),
+                ->render(fn (Task $task) => '<span class="cd-nowrap cd-tabular text-muted">' . ($task->updated_at?->format('d.m.Y H:i') ?? '—') . '</span>'),
             TD::make('action', '')
                 ->align(TD::ALIGN_RIGHT)
-                ->width('120px')
                 ->render(fn (Task $task) => Link::make('Открыть')
                     ->icon('bs.arrow-right')
-                    ->class('btn btn-sm btn-outline-primary')
+                    ->class('btn btn-sm btn-default cd-nowrap')
                     ->route('platform.systems.my_tasks.view', $task)),
         ];
     }

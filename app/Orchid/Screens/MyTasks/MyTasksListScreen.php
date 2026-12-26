@@ -78,7 +78,7 @@ class MyTasksListScreen extends Screen
         }
 
         $tasks = $query->filters()
-            ->with(['project', 'category'])
+            ->with(['project', 'category', 'queue'])
             ->orderByRaw("FIELD(priority, 'emergency', 'blocker', 'high', 'medium', 'low', 'trivial')")
             ->orderByRaw('CASE WHEN end_datetime IS NOT NULL AND end_datetime < NOW() THEN 0 ELSE 1 END')
             ->orderBy('created_at', 'desc')
@@ -213,6 +213,7 @@ class MyTasksListScreen extends Screen
                 ->modalTitle('Создание задачи')
                 ->modal('createTaskModal')
                 ->method('createTask')
+                ->class('btn btn-primary')
                 ->icon('plus-circle'),
         ];
     }

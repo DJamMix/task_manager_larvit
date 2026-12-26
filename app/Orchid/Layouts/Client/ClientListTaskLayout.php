@@ -5,7 +5,6 @@ namespace App\Orchid\Layouts\Client;
 use App\CoreLayer\Enums\TaskPriorityEnum;
 use App\CoreLayer\Enums\TaskTypeEnum;
 use App\Models\Task;
-use Carbon\Carbon;
 use Orchid\Screen\Actions\DropDown;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Layouts\Table;
@@ -22,43 +21,17 @@ class ClientListTaskLayout extends Table
         return [
             TD::make('name', __('task.name'))
                 ->render(function (Task $task) {
-                    return Link::make($task->name)
-                        ->route('platform.systems.client.project.tasks.view', ['project' => $task->project, 'task' => $task])
-                        ->class('text-truncate d-inline-block')
-                        ->style('max-width: 200px; white-space: normal; word-break: break-word;');
-                })
-                ->width('200px')
-                ->style('max-width: 200px'),
+                    $url = route('platform.systems.client.project.tasks.view', ['project' => $task->project, 'task' => $task]);
+                    $key = e($task->displayKey());
+                    $bugTag = $task->type_task === TaskTypeEnum::BUG->value
+                        ? '<span class="cd-type-pill cd-type-pill--bug">Баг</span>'
+                        : '';
+                    $title = e($task->name);
 
-            TD::make('type_task', 'Тип задачи')
-                ->render(function (Task $task) {
-                    $type = TaskTypeEnum::tryFrom($task->type_task);
-                    if (!$type) {
-                        return 'N/A';
-                    }
-
-                    $icon = match ($type) {
-                        TaskTypeEnum::DEFAULT => '📝',
-                        TaskTypeEnum::BUG => '🐛',
-                    };
-
-                    $badgeClass = match ($type) {
-                        TaskTypeEnum::DEFAULT => 'bg-primary',
-                        TaskTypeEnum::BUG => 'bg-danger',
-                    };
-
-                    return sprintf(
-                        '<span class="badge %s">%s %s</span>',
-                        $badgeClass,
-                        $icon,
-                        $type->label()
-                    );
-                })
-                ->align(TD::ALIGN_CENTER)
-                ->width('140px'),
+                    return "<div class=\"cd-task-cell\"><div class=\"cd-task-meta\"><span class=\"cd-task-key\">{$key}</span>{$bugTag}</div><a href=\"{$url}\" class=\"cd-task-title\" title=\"{$title}\">{$title}</a></div>";
+                }),
 
             TD::make('priority', 'Приоритет')
-                ->width('160px')
                 ->render(function (Task $task) {
                     $priority = TaskPriorityEnum::tryFrom($task->priority);
 
@@ -69,14 +42,14 @@ class ClientListTaskLayout extends Table
                 ->render(fn (Task $task) => view('components.task.status', ['status' => $task->status])),
 
             TD::make('task_category_id', __('task.task_category_id'))
-                ->render(fn (Task $task) => $task->category->name ?? '—'),
+                ->render(fn (Task $task) => '<span class="cd-nowrap">' . e($task->category->name ?? '—') . '</span>'),
 
-            TD::make('actions', 'Действия')
-                ->align(TD::ALIGN_CENTER)
-                ->width('100px')
+            TD::make('actions', '')
+                ->align(TD::ALIGN_RIGHT)
+                ->width('56px')
                 ->render(function (Task $task) {
                     return DropDown::make()
-                        ->icon('bs.justify')
+                        ->icon('bs.three-dots')
                         ->list([
                             Link::make('Просмотр')
                                 ->route('platform.systems.client.project.tasks.view', ['project' => $task->project, 'task' => $task])

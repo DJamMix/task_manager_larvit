@@ -18,7 +18,7 @@ class TaskListScreen extends Screen
 {
     public function query(ProjectContext $context): iterable
     {
-        $query = Task::with(['creator', 'executor', 'project', 'category']);
+        $query = Task::with(['creator', 'executor', 'project', 'category', 'queue']);
         $context->applyToTaskQuery($query);
 
         return [
@@ -54,6 +54,7 @@ class TaskListScreen extends Screen
         return [
             Link::make(__('project.add'))
                 ->icon('bs.plus-circle')
+                ->class('btn btn-primary')
                 ->route('platform.systems.tasks.create'),
         ];
     }

@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\DB;
 
 class ClientListTaskScreen extends Screen
 {
+    public ?Project $project = null;
+
     /**
      * Fetch data to be displayed on the screen.
      *
@@ -36,13 +38,14 @@ class ClientListTaskScreen extends Screen
     public function query(Project $project, Request $request): iterable
     {
         $this->authorizeProject($project, $request->user());
+        $this->project = $project;
 
         // Синхронизируем глобальный контекст с открытым проектом клиента
         app(\App\Services\ProjectContext::class)->set($project->id);
 
         $tasks = $project->tasks()
             ->filters()
-            ->with(['category', 'executor'])
+            ->with(['category', 'executor', 'queue'])
             ->paginate(15);
 
         return [
@@ -59,12 +62,12 @@ class ClientListTaskScreen extends Screen
      */
     public function name(): ?string
     {
-        return 'Задачи проектов';
+        return $this->project ? ('Задачи — ' . $this->project->name) : 'Задачи проекта';
     }
 
     public function description(): string|null
     {
-        return 'Функционал включает создание задач, контроль сроков выполнения, отслеживание прогресса и комментирование.';
+        return 'Создание задач, контроль сроков, отслеживание прогресса и обсуждение.';
     }
 
     /**
@@ -80,10 +83,13 @@ class ClientListTaskScreen extends Screen
             ->modalTitle('Создание задачи')
             ->modal('createTaskModal')
             ->method('createTask')
+            ->class('btn btn-primary')
             ->icon('plus-circle');
 
         $buttons[] = Link::make('Назад')
-                ->route('platform.systems.client.projects');
+            ->icon('bs.arrow-left')
+            ->class('btn btn-default')
+            ->route('platform.systems.client.projects');
 
         return $buttons;
     }

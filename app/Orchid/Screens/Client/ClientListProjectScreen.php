@@ -34,7 +34,7 @@ class ClientListProjectScreen extends Screen
 
     public function description(): string|null
     {
-        return 'Список проектов, перейдя в проекты, можно посмотреть задачи по-этому проекту.';
+        return 'Список проектов: перейдите в любой проект, чтобы посмотреть задачи по этому проекту.';
     }
 
     /**

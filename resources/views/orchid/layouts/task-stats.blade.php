@@ -1,83 +1,40 @@
-<div class="mb-4">
-    <h4 class="mb-3">Статистика задач</h4>
-    <div class="row">
-        <div class="col-md-4 col-lg-2 mb-3">
-            <a href="?" class="card text-decoration-none bg-white rounded-3">
-                <div class="card-body text-center p-4">
-                    <div class="text-primary mb-2"><i class="icon-folder" style="font-size: 2rem;"></i></div>
-                    <h3 class="text-dark mb-1">{{ $stats['total'] ?? 0 }}</h3>
-                    <small class="text-muted">Всего задач</small>
-                </div>
-            </a>
-        </div>
+@php
+    $total = (int) ($stats['total'] ?? 0);
+    $urgent = (int) ($stats['urgent'] ?? 0);
+    $high = (int) ($stats['high_priority'] ?? 0);
+    $inProgress = (int) ($stats['in_progress'] ?? 0);
+    $overdue = (int) ($stats['overdue'] ?? 0);
+    $completed = (int) ($stats['completed'] ?? 0);
+@endphp
 
-        <div class="col-md-4 col-lg-2 mb-3">
-            <a href="?priority[]=blocker&priority[]=emergency" class="card text-decoration-none bg-white rounded-3">
-                <div class="card-body text-center p-4">
-                    <div class="text-danger mb-2"><i class="icon-fire" style="font-size: 2rem;"></i></div>
-                    <h3 class="text-dark mb-1">{{ $stats['urgent'] ?? 0 }}</h3>
-                    <small class="text-muted">Срочные</small>
-                </div>
-            </a>
-        </div>
+<div class="cd-kpi-grid" aria-label="Статистика задач">
+    <a href="?" class="cd-kpi-card {{ $total === 0 ? 'is-zero' : '' }}">
+        <span class="cd-kpi-card__label">Всего</span>
+        <span class="cd-kpi-card__value">{{ $total }}</span>
+    </a>
 
-        <div class="col-md-4 col-lg-2 mb-3">
-            <a href="?priority[]=high" class="card text-decoration-none bg-white rounded-3">
-                <div class="card-body text-center p-4">
-                    <div class="text-warning mb-2"><i class="icon-clock" style="font-size: 2rem;"></i></div>
-                    <h3 class="text-dark mb-1">{{ $stats['high_priority'] ?? 0 }}</h3>
-                    <small class="text-muted">Высокий приоритет</small>
-                </div>
-            </a>
-        </div>
+    <a href="?priority[]=blocker&priority[]=emergency" class="cd-kpi-card {{ $urgent > 0 ? 'is-danger' : 'is-zero' }}">
+        <span class="cd-kpi-card__label">Срочные</span>
+        <span class="cd-kpi-card__value">{{ $urgent }}</span>
+    </a>
 
-        <div class="col-md-4 col-lg-2 mb-3">
-            <a href="?filter[status]=in_progress" class="card text-decoration-none bg-white rounded-3">
-                <div class="card-body text-center p-4">
-                    <div class="text-info mb-2"><i class="icon-refresh" style="font-size: 2rem;"></i></div>
-                    <h3 class="text-dark mb-1">{{ $stats['in_progress'] ?? 0 }}</h3>
-                    <small class="text-muted">В работе</small>
-                </div>
-            </a>
-        </div>
+    <a href="?priority[]=high" class="cd-kpi-card {{ $high > 0 ? 'is-warning' : 'is-zero' }}">
+        <span class="cd-kpi-card__label">Высокий</span>
+        <span class="cd-kpi-card__value">{{ $high }}</span>
+    </a>
 
-        <div class="col-md-4 col-lg-2 mb-3">
-            <a href="?" class="card text-decoration-none bg-white rounded-3">
-                <div class="card-body text-center p-4">
-                    <div class="text-danger mb-2"><i class="icon-calendar" style="font-size: 2rem;"></i></div>
-                    <h3 class="text-dark mb-1">{{ $stats['overdue'] ?? 0 }}</h3>
-                    <small class="text-muted">Просрочено</small>
-                </div>
-            </a>
-        </div>
+    <a href="?filter[status]=in_progress" class="cd-kpi-card {{ $inProgress === 0 ? 'is-zero' : '' }}">
+        <span class="cd-kpi-card__label">В работе</span>
+        <span class="cd-kpi-card__value">{{ $inProgress }}</span>
+    </a>
 
-        <div class="col-md-4 col-lg-2 mb-3">
-            <a href="?filter[status]=completed" class="card text-decoration-none bg-white rounded-3">
-                <div class="card-body text-center p-4">
-                    <div class="text-success mb-2"><i class="icon-check" style="font-size: 2rem;"></i></div>
-                    <h3 class="text-dark mb-1">{{ $stats['completed'] ?? 0 }}</h3>
-                    <small class="text-muted">Завершено</small>
-                </div>
-            </a>
-        </div>
-    </div>
+    <a href="?" class="cd-kpi-card {{ $overdue > 0 ? 'is-danger' : 'is-zero' }}">
+        <span class="cd-kpi-card__label">Просрочено</span>
+        <span class="cd-kpi-card__value">{{ $overdue }}</span>
+    </a>
+
+    <a href="?filter[status]=completed" class="cd-kpi-card {{ $completed === 0 ? 'is-zero' : '' }}">
+        <span class="cd-kpi-card__label">Завершено</span>
+        <span class="cd-kpi-card__value">{{ $completed }}</span>
+    </a>
 </div>
-
-<style>
-.card {
-    transition: all 0.3s ease;
-    border: none;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-.card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
-}
-.card-body { padding: 1.5rem !important; }
-.icon-folder:before { content: "📁"; font-style: normal; }
-.icon-fire:before { content: "🔥"; font-style: normal; }
-.icon-clock:before { content: "⏰"; font-style: normal; }
-.icon-refresh:before { content: "🔄"; font-style: normal; }
-.icon-calendar:before { content: "📅"; font-style: normal; }
-.icon-check:before { content: "✅"; font-style: normal; }
-</style>
