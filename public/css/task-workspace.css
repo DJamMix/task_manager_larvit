@@ -7662,3 +7662,414 @@ body:has(.task-workspace) .nav-scroll-bar .nav-link.active {
 .bx-chat-item.is-active {
     background: var(--cd-accent-soft, #EEF2FF);
 }
+
+
+/* =====================================================================
+ * Dark Theme Overrides — Task Workspace, Kanban, Create Modal, Messenger
+ * ===================================================================== */
+
+/* Task Workspace */
+[data-theme="dark"] .tw-card,
+[data-theme="dark"] .tw-panel,
+[data-theme="dark"] .tw-section,
+[data-theme="dark"] .tw-sidebar,
+[data-theme="dark"] .tw-meta-card,
+[data-theme="dark"] .tw-comment,
+[data-theme="dark"] .tw-reply,
+[data-theme="dark"] .tw-composer,
+[data-theme="dark"] .tw-desc,
+[data-theme="dark"] .tw-desc-box,
+[data-theme="dark"] .tw-workflow,
+[data-theme="dark"] .tw-bottom {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-title,
+[data-theme="dark"] .tw-section__title,
+[data-theme="dark"] .tw-heading,
+[data-theme="dark"] .tw-meta__val,
+[data-theme="dark"] .tw-comment__author {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-meta__label,
+[data-theme="dark"] .tw-muted,
+[data-theme="dark"] .tw-comment__time {
+    color: var(--cd-text-tertiary);
+}
+[data-theme="dark"] .tw-comment__body,
+[data-theme="dark"] .tw-desc-content {
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-chip,
+[data-theme="dark"] .tw-badge,
+[data-theme="dark"] .tw-tab {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-tab.is-active {
+    background: var(--cd-bg-surface);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-step {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-step.is-current,
+[data-theme="dark"] .tw-step.is-active {
+    background: var(--cd-accent-soft);
+    border-color: var(--cd-accent-border);
+    color: #C7D2FE;
+}
+[data-theme="dark"] .tw-step.is-done {
+    background: var(--cd-success-soft);
+    border-color: var(--cd-success-border);
+    color: var(--cd-success);
+}
+[data-theme="dark"] .yt-status-menu,
+[data-theme="dark"] .yt-status-menu__panel {
+    background: var(--cd-bg-elevated);
+    border-color: var(--cd-border-strong);
+    color: var(--cd-text-primary);
+    box-shadow: var(--cd-shadow-md);
+}
+[data-theme="dark"] .yt-status-menu__item {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-status-menu__item:hover {
+    background: var(--cd-bg-subtle);
+}
+
+/* Kanban Board */
+[data-theme="dark"] .yt-board,
+[data-theme="dark"] .yt-board__viewport {
+    background: transparent;
+}
+[data-theme="dark"] .yt-toolbar,
+[data-theme="dark"] .yt-filters {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .yt-col {
+    background: var(--cd-bg-sidebar);
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .yt-col__head {
+    background: var(--cd-bg-sidebar);
+    border-bottom-color: var(--cd-border-subtle);
+}
+[data-theme="dark"] .yt-col__title {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-col__count {
+    background: var(--cd-bg-muted);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .yt-card {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+    box-shadow: var(--cd-shadow-xs);
+}
+[data-theme="dark"] .yt-card:hover {
+    border-color: var(--cd-border-strong);
+    background: var(--cd-bg-elevated);
+}
+[data-theme="dark"] .yt-card__title {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-card__key,
+[data-theme="dark"] .yt-card__meta,
+[data-theme="dark"] .yt-card__assignee {
+    color: var(--cd-text-tertiary);
+}
+[data-theme="dark"] .yt-fchip,
+[data-theme="dark"] .yt-icon-btn,
+[data-theme="dark"] .yt-btn--ghost,
+[data-theme="dark"] .yt-btn--secondary {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .yt-fchip:hover,
+[data-theme="dark"] .yt-icon-btn:hover,
+[data-theme="dark"] .yt-btn--ghost:hover,
+[data-theme="dark"] .yt-btn--secondary:hover {
+    background: var(--cd-bg-muted);
+    border-color: var(--cd-border-strong);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .yt-fchip.is-active {
+    background: var(--cd-accent-soft);
+    border-color: var(--cd-accent-border);
+    color: #C7D2FE;
+}
+[data-theme="dark"] .yt-empty {
+    color: var(--cd-text-tertiary);
+    border-color: var(--cd-border);
+    background: rgba(255, 255, 255, 0.015);
+}
+
+/* Create Task Modal */
+[data-theme="dark"] .tc-modal .modal-content,
+[data-theme="dark"] .tc-modal {
+    background: var(--cd-bg-surface);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tc-modal__aside,
+[data-theme="dark"] .tc-modal__sidebar {
+    background: var(--cd-bg-sidebar);
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .tc-ts-dropdown {
+    background: var(--cd-bg-elevated);
+    border-color: var(--cd-border-strong);
+    color: var(--cd-text-primary);
+}
+
+/* Messenger / Chats */
+[data-theme="dark"] .bx-messenger {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .bx-messenger__sidebar {
+    background: var(--cd-bg-sidebar);
+    border-right-color: var(--cd-border);
+}
+[data-theme="dark"] .bx-messenger__sidebar-title strong {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-sidebar-icon {
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .bx-sidebar-icon:hover {
+    background: var(--cd-bg-subtle);
+    color: #A5B4FC;
+}
+[data-theme="dark"] .bx-sidebar-action {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .bx-sidebar-action:hover {
+    background: var(--cd-bg-subtle);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-header-menu__sep {
+    background: var(--cd-border-subtle);
+}
+[data-theme="dark"] .bx-search,
+[data-theme="dark"] .bx-search input,
+[data-theme="dark"] .bx-search__input {
+    background: var(--cd-bg-canvas);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-chat-item {
+    border-bottom-color: var(--cd-border-subtle);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-chat-item:hover {
+    background: var(--cd-bg-subtle);
+}
+[data-theme="dark"] .bx-chat-item.is-active {
+    background: var(--cd-accent-soft);
+}
+[data-theme="dark"] .bx-chat-item__name,
+[data-theme="dark"] .bx-chat-title,
+[data-theme="dark"] .bx-chat-header__title {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-chat-item__preview,
+[data-theme="dark"] .bx-chat-item__time,
+[data-theme="dark"] .bx-chat-header__sub {
+    color: var(--cd-text-tertiary);
+}
+[data-theme="dark"] .bx-messenger__main,
+[data-theme="dark"] .bx-messenger__chat,
+[data-theme="dark"] .bx-messenger__messages,
+[data-theme="dark"] .bx-messenger__feed {
+    background: var(--cd-bg-canvas);
+}
+[data-theme="dark"] .bx-chat-header,
+[data-theme="dark"] .bx-messenger__head,
+[data-theme="dark"] .bx-composer,
+[data-theme="dark"] .bx-messenger__composer {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .bx-composer textarea,
+[data-theme="dark"] .bx-composer__input,
+[data-theme="dark"] .bx-composer__input-wrap {
+    background: transparent;
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-composer__input:empty:before,
+[data-theme="dark"] .bx-composer__input.is-empty:before {
+    color: var(--cd-text-disabled);
+}
+[data-theme="dark"] .bx-composer__box {
+    background: var(--cd-bg-canvas);
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .bx-composer__box:focus-within {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-accent);
+}
+[data-theme="dark"] .bx-composer__toolbar {
+    border-top-color: var(--cd-border-subtle);
+}
+[data-theme="dark"] .bx-composer__tool,
+[data-theme="dark"] .bx-composer__icon-btn,
+[data-theme="dark"] .bx-icon-btn {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .bx-composer__tool:hover,
+[data-theme="dark"] .bx-composer__icon-btn:hover,
+[data-theme="dark"] .bx-icon-btn:hover {
+    background: var(--cd-bg-muted);
+    border-color: var(--cd-border-strong);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-composer__reply {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .bx-msg {
+    background: transparent;
+    border: 0;
+}
+[data-theme="dark"] .bx-msg__bubble {
+    background: var(--cd-bg-surface);
+    border: 1px solid var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-msg.is-mine .bx-msg__bubble,
+[data-theme="dark"] .bx-msg--mine .bx-msg__bubble {
+    background: var(--cd-accent-soft);
+    border-color: var(--cd-accent-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-empty {
+    background: var(--cd-bg-canvas);
+    color: var(--cd-text-tertiary);
+}
+[data-theme="dark"] .bx-messenger__list,
+[data-theme="dark"] .bx-messenger__messages {
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+[data-theme="dark"] .bx-messenger__list::-webkit-scrollbar-thumb,
+[data-theme="dark"] .bx-messenger__messages::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+}
+[data-theme="dark"] .bx-messenger__list::-webkit-scrollbar-thumb:hover,
+[data-theme="dark"] .bx-messenger__messages::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.28);
+}
+
+/* Dark Theme Polish: Task Workspace Rich Text Editor (.tw-rte) & Link Modal */
+[data-theme="dark"] .tw-rte {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .tw-rte__toolbar {
+    background: var(--cd-bg-subtle);
+    border-bottom-color: var(--cd-border);
+}
+[data-theme="dark"] .tw-rte__btn {
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-rte__btn:hover {
+    background: var(--cd-bg-muted);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-rte__sep {
+    background: var(--cd-border);
+}
+[data-theme="dark"] .tw-rte__hint {
+    color: var(--cd-text-tertiary);
+}
+[data-theme="dark"] .tw-rte__editor-wrap,
+[data-theme="dark"] .tw-rte__editor {
+    background: var(--cd-bg-canvas);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-rte__editor.is-empty::before,
+[data-theme="dark"] .tw-rte__editor:empty::before {
+    color: var(--cd-text-disabled);
+}
+[data-theme="dark"] .tw-rte__editor pre {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-rte__editor a {
+    color: #818CF8;
+}
+[data-theme="dark"] .tw-rte__footer {
+    background: var(--cd-bg-subtle);
+    border-top-color: var(--cd-border);
+}
+[data-theme="dark"] .tw-rte__attach {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-border);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-rte__attach:hover {
+    background: var(--cd-bg-muted);
+    border-color: var(--cd-border-strong);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-composer__reply {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-link-modal__results {
+    background: var(--cd-bg-canvas);
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .tw-link-result {
+    background: transparent;
+    border-bottom-color: var(--cd-border-subtle);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-link-result:hover,
+[data-theme="dark"] .tw-link-result.is-active {
+    background: var(--cd-accent-soft);
+}
+
+/* Dark Theme Polish: Messenger Search Input & Chat List */
+[data-theme="dark"] .bx-messenger__search-input {
+    background: var(--cd-bg-canvas);
+    color: var(--cd-text-primary);
+    border: 1px solid var(--cd-border);
+}
+[data-theme="dark"] .bx-messenger__search-input::placeholder {
+    color: var(--cd-text-disabled);
+}
+[data-theme="dark"] .bx-messenger__search-input:focus {
+    background: var(--cd-bg-surface);
+    border-color: var(--cd-accent);
+    box-shadow: none;
+}
+[data-theme="dark"] .bx-messenger__list {
+    background: var(--cd-bg-sidebar);
+}
+[data-theme="dark"] .bx-search-panel {
+    background: var(--cd-bg-sidebar);
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .bx-search-hit {
+    border-bottom-color: var(--cd-border-subtle);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .bx-search-hit:hover {
+    background: var(--cd-bg-subtle);
+}

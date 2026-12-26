@@ -17,6 +17,88 @@
         </button>
     @endauth
 </div>
+@php
+    $userTheme = 'light';
+    if (auth()->check()) {
+        try {
+            $t = auth()->user()->uiPreference('theme', 'light');
+            $userTheme = in_array($t, ['light', 'dark'], true) ? $t : 'light';
+        } catch (\Throwable) {
+            $userTheme = 'light';
+        }
+    }
+@endphp
+<script>
+(function () {
+    var THEME_KEY = 'crewdev.theme';
+    var SERVER_THEME = @json($userTheme);
+
+    function readTheme() {
+        try {
+            var stored = localStorage.getItem(THEME_KEY);
+            if (stored === 'dark' || stored === 'light') return stored;
+        } catch (e) {}
+        return SERVER_THEME === 'dark' ? 'dark' : 'light';
+    }
+
+    function applyTheme(theme) {
+        theme = theme === 'dark' ? 'dark' : 'light';
+        var root = document.documentElement;
+        root.setAttribute('data-theme', theme);
+        root.setAttribute('data-bs-theme', theme);
+        var btn = document.getElementById('crewdev-theme-toggle');
+        if (btn) {
+            var isDark = theme === 'dark';
+            btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+            btn.title = isDark ? 'Светлая тема' : 'Тёмная тема';
+            btn.setAttribute('aria-label', btn.title);
+        }
+    }
+
+    function syncTheme() {
+        applyTheme(readTheme());
+    }
+
+    window.crewdevToggleTheme = function (event) {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        var next = current === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+        applyTheme(next);
+
+        var ui = window.__crewdevUi || {};
+        ui.theme = next;
+        if (ui.prefsUrl && ui.csrf) {
+            fetch(ui.prefsUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': ui.csrf,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ theme: next }),
+                credentials: 'same-origin'
+            }).catch(function () {});
+        }
+        return false;
+    };
+
+    syncTheme();
+    if (!window.__crewdevThemeBound) {
+        window.__crewdevThemeBound = true;
+        document.addEventListener('DOMContentLoaded', syncTheme);
+        document.addEventListener('turbo:load', syncTheme);
+        document.addEventListener('turbo:render', syncTheme);
+        document.addEventListener('turbo:before-render', function () {
+            applyTheme(readTheme());
+        });
+    }
+})();
+</script>
 @auth
 @php
     $sidebarCollapsed = false;
@@ -29,6 +111,7 @@
 <script>
 window.__crewdevUi = window.__crewdevUi || {
     sidebarCollapsed: @json($sidebarCollapsed),
+    theme: @json($userTheme),
     prefsUrl: @json(route('platform.ui.preferences')),
     csrf: @json(csrf_token())
 };

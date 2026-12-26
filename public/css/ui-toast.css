@@ -193,3 +193,37 @@
         width: auto;
     }
 }
+
+/* Dark theme overrides for UI dialogs & choices */
+[data-theme="dark"] .ui-dialog__backdrop {
+    background: rgba(0, 0, 0, 0.65);
+}
+[data-theme="dark"] .ui-dialog__panel {
+    background: var(--cd-bg-surface, #161922);
+    border: 1px solid var(--cd-border-strong, #343B4D);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+[data-theme="dark"] .ui-dialog__title {
+    color: var(--cd-text-primary, #F3F4F6);
+}
+[data-theme="dark"] .ui-dialog__text {
+    color: var(--cd-text-secondary, #B4BCCB);
+}
+[data-theme="dark"] .ui-dialog__btn--ghost {
+    background: var(--cd-bg-subtle, #1D212D);
+    color: var(--cd-text-primary, #F3F4F6);
+    border: 1px solid var(--cd-border, #262B38);
+}
+[data-theme="dark"] .ui-choice {
+    background: var(--cd-bg-canvas, #0D0F14);
+    border-color: var(--cd-border, #262B38);
+}
+[data-theme="dark"] .ui-choice__mark {
+    border-color: var(--cd-border-strong, #343B4D);
+}
+[data-theme="dark"] .ui-choice__text strong {
+    color: var(--cd-text-primary, #F3F4F6);
+}
+[data-theme="dark"] .ui-choice__text small {
+    color: var(--cd-text-tertiary, #7E8799);
+}

@@ -269,11 +269,15 @@ Route::post('ui/preferences', function (\Illuminate\Http\Request $request) {
 
     $data = $request->validate([
         'sidebar_collapsed' => 'sometimes|boolean',
+        'theme' => 'sometimes|in:light,dark',
     ]);
 
     try {
         if (array_key_exists('sidebar_collapsed', $data)) {
             $user->setUiPreference('sidebar_collapsed', (bool) $data['sidebar_collapsed']);
+        }
+        if (array_key_exists('theme', $data)) {
+            $user->setUiPreference('theme', (string) $data['theme']);
         }
     } catch (\Throwable) {
         // колонка ui_preferences может ещё не быть смигрирована — localStorage всё равно работает
