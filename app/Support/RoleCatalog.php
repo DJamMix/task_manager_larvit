@@ -25,6 +25,7 @@ final class RoleCatalog
     public static function definitions(): array
     {
         $allSystem = [
+            'platform.index',
             'platform.systems.roles',
             'platform.systems.users',
             'platform.systems.attachment',
@@ -44,6 +45,7 @@ final class RoleCatalog
         ];
 
         $pm = [
+            'platform.index',
             'platform.systems.attachment',
             'platform.systems.tasks',
             'platform.systems.projects',
@@ -57,12 +59,14 @@ final class RoleCatalog
         ];
 
         $employee = [
+            'platform.index',
             'platform.systems.attachment',
             'platform.systems.my_tasks',
             'platform.systems.chats',
         ];
 
         $client = [
+            'platform.index',
             'platform.systems.attachment',
             'platform.systems.chats',
             'platform.systems.client.projects',
@@ -71,6 +75,7 @@ final class RoleCatalog
         ];
 
         $clientContact = [
+            'platform.index',
             'platform.systems.attachment',
             'platform.systems.chats',
             'platform.systems.contact.tasks',
@@ -116,6 +121,7 @@ final class RoleCatalog
                 'name' => 'Приглашённый гость',
                 'description' => 'Только общение в чатах с теми, кто написал первым; сам начать диалог не может',
                 'permissions' => [
+                    'platform.index',
                     'platform.systems.attachment',
                     'platform.systems.chats',
                 ],

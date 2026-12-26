@@ -81,6 +81,13 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    public function chats(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Chat::class, 'chat_user')
+            ->withPivot(['role', 'last_read_at', 'is_muted', 'is_pinned', 'pinned_at'])
+            ->withTimestamps();
+    }
+
     public function comments()
     {
         return $this->hasMany(Comment::class);

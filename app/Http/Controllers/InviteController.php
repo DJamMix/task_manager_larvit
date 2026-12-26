@@ -80,6 +80,11 @@ class InviteController extends Controller
                 ['name' => $def['name'], 'permissions' => $permissions]
             );
 
+            if (empty($role->permissions['platform.index'])) {
+                $role->permissions = array_merge((array) ($role->permissions ?? []), $permissions);
+                $role->save();
+            }
+
             $user = User::query()->create([
                 'name' => trim($data['name']),
                 'email' => mb_strtolower(trim($data['email'])),
