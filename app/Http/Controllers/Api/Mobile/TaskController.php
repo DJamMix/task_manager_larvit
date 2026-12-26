@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Mobile;
 
+use App\CoreLayer\Enums\TaskPriorityEnum;
 use App\CoreLayer\Enums\TaskStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Models\Task;
+use App\Models\TaskQueue;
 use App\Models\User;
 use App\Services\CommentService;
 use App\Services\MessageHtmlRenderer;
+use App\Services\ProjectContext;
 use App\Services\TaskLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class TaskController extends Controller
 {
@@ -35,7 +39,43 @@ class TaskController extends Controller
             ->with(['project', 'category', 'executor', 'queue'])
             ->orderByDesc('id');
 
-        if ($scope === 'all' && $user->hasAccess('platform.systems.tasks')) {
+        $isFullAccess = $user->hasAccess('platform.systems.tasks');
+        $isClient = !$isFullAccess && $user->isClientWithTaskAccess();
+        $isContact = !$isFullAccess && $user->isClientContact();
+
+        $applyVisibilityScope = function ($q) use ($userId, $user, $isFullAccess, $isClient, $isContact): void {
+            if ($isFullAccess) {
+                return;
+            }
+            if ($isContact) {
+                $projectIds = $user->projects()->pluck('projects.id');
+                if ($projectIds->isEmpty()) {
+                    $q->whereRaw('1 = 0');
+                } else {
+                    $q->whereIn('project_id', $projectIds)
+                        ->whereRaw('JSON_CONTAINS(COALESCE(observers_ids, "[]"), ?)', [json_encode($userId)]);
+                }
+
+                return;
+            }
+            if ($isClient) {
+                $projectIds = $user->projects()->pluck('projects.id');
+                if ($projectIds->isEmpty()) {
+                    $q->whereRaw('1 = 0');
+                } else {
+                    $q->whereIn('project_id', $projectIds);
+                }
+
+                return;
+            }
+
+            $q->where(function ($sub) use ($userId) {
+                $sub->where('executor_id', $userId)
+                    ->orWhereRaw('JSON_CONTAINS(COALESCE(observers_ids, "[]"), ?)', [json_encode($userId)]);
+            });
+        };
+
+        if ($scope === 'all' && $isFullAccess) {
             // Все активные задачи (для админа/PM)
             $query->whereNotIn('status', [
                 TaskStatusEnum::COMPLETED->value,
@@ -48,20 +88,14 @@ class TaskController extends Controller
                     TaskStatusEnum::ESTIMATION->value,
                 ]);
         } elseif ($scope === 'completed') {
-            $query->where(function ($q) use ($userId, $user) {
-                if (!$user->hasAccess('platform.systems.tasks')) {
-                    $q->where('executor_id', $userId)
-                        ->orWhereRaw('JSON_CONTAINS(COALESCE(observers_ids, "[]"), ?)', [json_encode($userId)]);
-                }
-            })->whereIn('status', [
+            $applyVisibilityScope($query);
+            $query->whereIn('status', [
                 TaskStatusEnum::COMPLETED->value,
                 TaskStatusEnum::CANCELED->value,
             ]);
         } else {
-            $query->where(function ($q) use ($userId) {
-                $q->where('executor_id', $userId)
-                    ->orWhereRaw('JSON_CONTAINS(COALESCE(observers_ids, "[]"), ?)', [json_encode($userId)]);
-            })->whereNotIn('status', [
+            $applyVisibilityScope($query);
+            $query->whereNotIn('status', [
                 TaskStatusEnum::COMPLETED->value,
                 TaskStatusEnum::CANCELED->value,
                 TaskStatusEnum::UNPAID->value,
@@ -76,8 +110,10 @@ class TaskController extends Controller
         if ($search = trim((string) $request->query('q', ''))) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', '%' . $search . '%')
-                    ->orWhere('description', 'like', '%' . $search . '%')
-                    ->orWhere('id', (int) $search);
+                    ->orWhere('description', 'like', '%' . $search . '%');
+                if (ctype_digit($search)) {
+                    $q->orWhere('id', (int) $search);
+                }
             });
         }
 
@@ -93,13 +129,15 @@ class TaskController extends Controller
         ]);
     }
 
-    public function meta(Request $request): JsonResponse
+    public function meta(Request $request, ProjectContext $context): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
         $this->assertTasks($user);
 
-        $projects = \App\Models\Project::query()->orderBy('name')->get(['id', 'name']);
+        $projects = $user->hasAccess('platform.systems.tasks')
+            ? \App\Models\Project::query()->orderBy('name')->get(['id', 'name'])
+            : $context->projectsForUser($user)->map(fn ($p) => ['id' => $p->id, 'name' => $p->name])->values();
         $categories = \App\Models\TaskCategory::query()->orderBy('name')->get(['id', 'name']);
         $executors = User::query()
             ->where(fn ($q) => $q->where('is_bot', false)->orWhereNull('is_bot'))
@@ -117,7 +155,7 @@ class TaskController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ProjectContext $context): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -127,25 +165,47 @@ class TaskController extends Controller
             abort(403, 'Нет права создавать задачи');
         }
 
+        $validPriorities = array_map(fn (TaskPriorityEnum $p) => $p->value, TaskPriorityEnum::cases());
+
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'description' => ['nullable', 'string'],
             'project_id' => ['required', 'integer', 'exists:projects,id'],
             'category_id' => ['nullable', 'integer', 'exists:task_categories,id'],
+            'task_category_id' => ['nullable', 'integer', 'exists:task_categories,id'],
+            'queue_id' => ['nullable', 'integer', 'exists:task_queues,id'],
             'executor_id' => ['nullable', 'integer', 'exists:users,id'],
-            'priority' => ['nullable', 'string', 'max:32'],
+            'priority' => ['nullable', 'string', Rule::in(array_merge($validPriorities, ['normal']))],
             'end_datetime' => ['nullable', 'date'],
         ]);
+
+        $projectId = (int) $data['project_id'];
+        $isFullAccess = $user->hasAccess('platform.systems.tasks');
+
+        if (!$isFullAccess && !$context->projectsForUser($user)->contains('id', $projectId)) {
+            abort(403, 'Нет доступа к выбранному проекту');
+        }
+
+        $priority = $data['priority'] ?? TaskPriorityEnum::MEDIUM->value;
+        if ($priority === 'normal') {
+            $priority = TaskPriorityEnum::MEDIUM->value;
+        }
+
+        $queue = !empty($data['queue_id'])
+            ? TaskQueue::query()->whereKey((int) $data['queue_id'])->where('is_active', true)->first()
+            : TaskQueue::query()->where('is_active', true)->orderBy('id')->first();
 
         $task = Task::query()->create([
             'name' => trim($data['name']),
             'description' => $data['description'] ?? '',
-            'project_id' => (int) $data['project_id'],
-            'category_id' => $data['category_id'] ?? null,
-            'executor_id' => $data['executor_id'] ?? $user->id,
+            'project_id' => $projectId,
+            'task_category_id' => $data['task_category_id'] ?? $data['category_id'] ?? null,
+            'queue_id' => $queue?->id,
+            'queue_number' => $queue?->allocateNextNumber(),
+            'executor_id' => $isFullAccess ? ($data['executor_id'] ?? $user->id) : $user->id,
             'creator_id' => $user->id,
-            'status' => TaskStatusEnum::NEW->value,
-            'priority' => $data['priority'] ?? 'normal',
+            'status' => $isFullAccess ? TaskStatusEnum::NEW->value : TaskStatusEnum::DRAFT->value,
+            'priority' => $priority,
             'end_datetime' => $data['end_datetime'] ?? null,
         ]);
 
@@ -387,20 +447,8 @@ class TaskController extends Controller
 
     private function assertCanView(Task $task, User $user): void
     {
-        if ($user->hasAccess('platform.systems.tasks')) {
-            return;
+        if (!$task->canView((int) $user->id)) {
+            abort(403);
         }
-        $uid = (int) $user->id;
-        $observers = collect($task->observers_ids ?? [])->map(fn ($id) => (int) $id)->all();
-        if ((int) $task->executor_id === $uid || in_array($uid, $observers, true)) {
-            return;
-        }
-        if ($user->isClientWithTaskAccess() || $user->isClientAccount()) {
-            $projectIds = $user->projects()->pluck('projects.id')->all();
-            if (in_array((int) $task->project_id, $projectIds, true)) {
-                return;
-            }
-        }
-        abort(403);
     }
 }

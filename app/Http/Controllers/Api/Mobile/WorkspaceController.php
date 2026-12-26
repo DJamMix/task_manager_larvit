@@ -16,12 +16,12 @@ use App\Models\TaskQueue;
 use App\Models\User;
 use App\Models\WorkflowStatus;
 use App\Models\WorkflowTransition;
+use App\Services\BotService;
 use App\Services\TaskLogger;
+use App\Services\WorkflowService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Orchid\Platform\Models\Role;
 
 class WorkspaceController extends Controller
@@ -142,7 +142,7 @@ class WorkspaceController extends Controller
         return response()->json(['board' => $board], 201);
     }
 
-    public function moveBoardTask(Request $request): JsonResponse
+    public function moveBoardTask(Request $request, WorkflowService $workflows): JsonResponse
     {
         /** @var User $actor */
         $actor = $request->user();
@@ -156,13 +156,16 @@ class WorkspaceController extends Controller
             abort(403);
         }
 
-        $from = (string) $task->status;
-        $task->status = $data['status'];
-        $task->save();
+        try {
+            $updated = $workflows->changeStatus($task, $actor, $data['status']);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => collect($e->errors())->flatten()->first() ?: 'Переход запрещён',
+                'errors' => $e->errors(),
+            ], 422);
+        }
 
-        app(TaskLogger::class)->logStatusChange($task, $actor, $data['status'], null, $from);
-
-        return response()->json(['ok' => true, 'status' => $task->status]);
+        return response()->json(['ok' => true, 'status' => $updated->status]);
     }
 
     public function sprints(Request $request): JsonResponse
@@ -230,10 +233,10 @@ class WorkspaceController extends Controller
         }
 
         $data = $request->validate([
-            'status' => ['required', 'in:planned,active,completed'],
+            'status' => ['required', 'in:planned,active,closed,completed'],
         ]);
 
-        $sprint->status = $data['status'];
+        $sprint->status = $data['status'] === 'completed' ? 'closed' : $data['status'];
         $sprint->save();
 
         return response()->json(['ok' => true, 'status' => $sprint->status]);
@@ -292,8 +295,23 @@ class WorkspaceController extends Controller
 
     public function categories(Request $request): JsonResponse
     {
-        $categories = TaskCategory::query()->withCount('tasks')->orderBy('name')->get();
-        return response()->json(['categories' => $categories]);
+        /** @var User $actor */
+        $actor = $request->user();
+        if (
+            !$actor->hasAccess('platform.systems.task_categories')
+            && !$actor->hasAccess('platform.systems.tasks')
+            && !$actor->hasAccess('platform.systems.my_tasks')
+            && !$actor->hasAccess('platform.systems.client.project.tasks')
+        ) {
+            abort(403, 'Нет доступа к категориям');
+        }
+
+        $query = TaskCategory::query()->orderBy('name');
+        if ($actor->hasAccess('platform.systems.tasks') || $actor->hasAccess('platform.systems.task_categories')) {
+            $query->withCount('tasks');
+        }
+
+        return response()->json(['categories' => $query->get()]);
     }
 
     public function createCategory(Request $request): JsonResponse
@@ -321,6 +339,16 @@ class WorkspaceController extends Controller
 
     public function queues(Request $request): JsonResponse
     {
+        /** @var User $actor */
+        $actor = $request->user();
+        if (
+            !$actor->hasAccess('platform.systems.tasks')
+            && !$actor->hasAccess('platform.systems.my_tasks')
+            && !$actor->hasAccess('platform.systems.client.project.tasks')
+        ) {
+            abort(403, 'Нет доступа к очередям');
+        }
+
         $queues = TaskQueue::query()->orderBy('key')->get();
         return response()->json(['queues' => $queues]);
     }
@@ -362,7 +390,7 @@ class WorkspaceController extends Controller
     {
         /** @var User $actor */
         $actor = $request->user();
-        if (!$actor->hasAccess('platform.systems.bots') && !$actor->hasAccess('platform.systems.users')) {
+        if (!$actor->hasAccess('platform.systems.bots')) {
             abort(403, 'Нет доступа к ботам');
         }
 
@@ -382,11 +410,11 @@ class WorkspaceController extends Controller
         ]);
     }
 
-    public function createBot(Request $request): JsonResponse
+    public function createBot(Request $request, BotService $bots): JsonResponse
     {
         /** @var User $actor */
         $actor = $request->user();
-        if (!$actor->hasAccess('platform.systems.bots') && !$actor->hasAccess('platform.systems.users')) {
+        if (!$actor->hasAccess('platform.systems.bots')) {
             abort(403);
         }
 
@@ -397,33 +425,16 @@ class WorkspaceController extends Controller
             'webhook_url' => ['nullable', 'url', 'max:300'],
         ]);
 
-        $plainToken = 'bot_' . Str::random(48);
+        $created = $bots->create($actor, $data);
+        $bot = $created['bot'];
 
-        $bot = DB::transaction(function () use ($data, $plainToken) {
-            $user = User::query()->create([
-                'name' => trim($data['name']),
-                'email' => mb_strtolower(trim($data['username'])) . '@bot.local',
-                'password' => Hash::make(Str::random(32)),
-                'is_bot' => true,
-            ]);
-
-            return Bot::query()->create([
-                'user_id' => $user->id,
-                'name' => trim($data['name']),
-                'username' => mb_strtolower(trim($data['username'])),
-                'description' => $data['description'] ?? null,
-                'token_hash' => hash('sha256', $plainToken),
-                'token_hint' => substr($plainToken, 0, 10) . '...' . substr($plainToken, -4),
-                'is_active' => true,
-                'can_join_groups' => true,
-                'can_read_messages' => true,
-                'webhook_url' => $data['webhook_url'] ?? null,
-            ]);
-        });
+        if (!empty($data['webhook_url'])) {
+            $bot = $bots->update($bot, $actor, ['webhook_url' => $data['webhook_url']]);
+        }
 
         return response()->json([
             'bot' => $bot,
-            'plain_token' => $plainToken,
+            'plain_token' => $created['token'],
         ], 201);
     }
 
@@ -431,7 +442,7 @@ class WorkspaceController extends Controller
     {
         /** @var User $actor */
         $actor = $request->user();
-        if (!$actor->hasAccess('platform.systems.bots') && !$actor->hasAccess('platform.systems.users')) {
+        if (!$actor->hasAccess('platform.systems.bots')) {
             abort(403);
         }
         $bot->is_active = !$bot->is_active;
