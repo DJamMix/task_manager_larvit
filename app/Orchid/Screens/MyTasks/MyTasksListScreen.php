@@ -48,15 +48,22 @@ class MyTasksListScreen extends Screen
 
         if (request()->has('search') && !empty(request('search'))) {
             $searchTerm = request('search');
+            $taskIds = collect();
 
-            $search = Task::search($searchTerm)
-                ->where('executor_id', $userId);
+            try {
+                $search = Task::search($searchTerm)
+                    ->where('executor_id', $userId);
 
-            if ($context->has()) {
-                $search->where('project_id', $context->id());
+                if ($context->has()) {
+                    $search->where('project_id', $context->id());
+                }
+
+                $taskIds = $search->take(500)->keys();
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Scout search failed in MyTasksListScreen, falling back to SQL', [
+                    'error' => $e->getMessage(),
+                ]);
             }
-
-            $taskIds = $search->take(500)->keys();
 
             if ($taskIds->isNotEmpty()) {
                 $query->whereIn('id', $taskIds);

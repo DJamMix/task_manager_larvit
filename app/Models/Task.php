@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Log;
 use Laravel\Scout\Searchable;
 use Orchid\Attachment\Attachable;
 use Orchid\Filters\Filterable;
@@ -23,7 +24,11 @@ use Orchid\Screen\AsSource;
 
 class Task extends Model
 {
-    use HasFactory, AsSource, Filterable, Attachable, Searchable;
+    use HasFactory, AsSource, Filterable, Attachable;
+    use Searchable {
+        syncMakeSearchable as protected scoutSyncMakeSearchable;
+        syncRemoveFromSearch as protected scoutSyncRemoveFromSearch;
+    }
 
     protected $fillable = [
         'creator_id',
@@ -127,9 +132,37 @@ class Task extends Model
             'project_id' => $this->project_id,
             'executor_id' => $this->executor_id,
             'creator_id' => $this->creator_id,
-            'created_at' => $this->created_at->timestamp,
+            'created_at' => $this->created_at?->timestamp,
             // Убираем searchable поле - Meilisearch сам формирует поисковый индекс
         ];
+    }
+
+    public function syncMakeSearchable($models)
+    {
+        try {
+            return $this->scoutSyncMakeSearchable($models);
+        } catch (\Throwable $e) {
+            Log::warning('Scout indexing failed on Task save', [
+                'error' => $e->getMessage(),
+                'task_ids' => $models->pluck('id')->all(),
+            ]);
+
+            return null;
+        }
+    }
+
+    public function syncRemoveFromSearch($models)
+    {
+        try {
+            return $this->scoutSyncRemoveFromSearch($models);
+        } catch (\Throwable $e) {
+            Log::warning('Scout unindexing failed on Task delete', [
+                'error' => $e->getMessage(),
+                'task_ids' => $models->pluck('id')->all(),
+            ]);
+
+            return null;
+        }
     }
 
     /**
