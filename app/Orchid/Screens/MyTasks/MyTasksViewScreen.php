@@ -53,7 +53,7 @@ class MyTasksViewScreen extends Screen
                 ->method('changeStatus')
                 ->novalidate()
                 ->parameters(['status' => $transition['slug']])
-                ->class('btn btn-sm btn-outline-primary tw-status__btn');
+                ->class('btn btn-sm btn-default tw-status__btn');
         }
 
         $statusHint = null;
@@ -127,7 +127,7 @@ class MyTasksViewScreen extends Screen
                 ->icon('exclamation-triangle')
                 ->modal('taskEvaluationModal')
                 ->method('saveEstimation')
-                ->class('btn btn-warning');
+                ->class('btn cd-btn-warning');
         }
 
         if ($task && $task->canTrackTime()) {
@@ -135,10 +135,12 @@ class MyTasksViewScreen extends Screen
                 ->modalTitle('Учет рабочего времени')
                 ->modal('timeTrackingModal')
                 ->method('saveTimeEntry')
+                ->class('btn btn-default')
                 ->icon('clock');
 
             $buttons[] = Link::make('Журнал времени')
                 ->icon('bs.journal-text')
+                ->class('btn btn-default')
                 ->route('platform.systems.my_tasks.time', $task);
         }
 
@@ -155,11 +157,13 @@ class MyTasksViewScreen extends Screen
             $buttons[] = ModalToggle::make('Наблюдатели')
                 ->modal('observersModal')
                 ->method('saveObservers')
+                ->class('btn btn-default')
                 ->icon('bs.eye');
         }
 
         $buttons[] = Link::make('К списку')
             ->icon('bs.arrow-left')
+            ->class('btn btn-default')
             ->route('platform.systems.my_tasks');
 
         return $buttons;

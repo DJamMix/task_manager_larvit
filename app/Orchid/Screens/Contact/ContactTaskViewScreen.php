@@ -69,6 +69,7 @@ class ContactTaskViewScreen extends Screen
         return [
             Link::make('К списку')
                 ->icon('bs.arrow-left')
+                ->class('btn btn-default')
                 ->route('platform.systems.contact.tasks'),
         ];
     }

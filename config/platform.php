@@ -127,12 +127,12 @@ return [
 
     'resource' => [
         'stylesheets' => [
-            '/css/design-tokens.css?v=20261226c',
+            '/css/design-tokens.css?v=20261226e',
             '/css/footer.css',
             '/css/app-shell.css?v=20261226c',
             '/css/ui-toast.css?v=20261226b',
             '/css/project-switcher.css?v=20261226b',
-            '/css/task-workspace.css?v=20260811f',
+            '/css/task-workspace.css?v=20261226e',
             '/css/act-composer.css',
         ],
         'scripts'     => [

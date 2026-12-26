@@ -128,14 +128,14 @@ class ClientViewTaskScreen extends Screen
                 ->modal('returnTaskModal')
                 ->method('returnTask')
                 ->icon('arrow-return-right')
-                ->class('btn btn-warning')
+                ->class('btn cd-btn-warning')
                 ->confirm('При нажатии вы не принимаете оценку, задача возвращается на оценивание, после чего исполнитель либо переоценивает её, либо даёт пояснение почему задача займёт столько времени.');
 
             $buttons[] = ModalToggle::make('Отменить задачу')
                 ->modal('cancelTaskModal')
                 ->method('cancelTask')
                 ->icon('x')
-                ->class('btn btn-danger')
+                ->class('btn cd-btn-danger-ghost')
                 ->confirm('При нажатии задача будет переведена в статус "Не оплачена" в связи с тем, что исполнитель затратил время на оценивание реализации.');
         }
 
@@ -151,12 +151,13 @@ class ClientViewTaskScreen extends Screen
                 ->method('returnDemoModal')
                 ->novalidate()
                 ->icon('arrow-return-right')
-                ->class('btn btn-warning')
+                ->class('btn cd-btn-warning')
                 ->confirm('При нажатии вы не принимаете задачу, задача возвращается на доработку!');
         }
 
         $buttons[] = Link::make('К проекту')
             ->icon('bs.arrow-left')
+            ->class('btn btn-default')
             ->route('platform.systems.client.project.tasks', $task->project_id);
 
         return $buttons;

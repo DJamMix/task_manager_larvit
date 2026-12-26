@@ -74,7 +74,7 @@ class TaskEditScreen extends Screen
                     ->method('changeStatus')
                     ->novalidate()
                     ->parameters(['status' => $transition['slug']])
-                    ->class('btn btn-sm btn-outline-primary tw-status__btn');
+                    ->class('btn btn-sm btn-default tw-status__btn');
             }
         }
 
@@ -131,15 +131,18 @@ class TaskEditScreen extends Screen
         if ($this->task->exists) {
             $buttons[] = Link::make('К списку')
                 ->icon('bs.arrow-left')
+                ->class('btn btn-default')
                 ->route('platform.systems.tasks');
         }
 
         $buttons[] = Button::make(__('project.save'))
             ->icon('bs.check-circle')
+            ->class('btn btn-primary')
             ->method('save');
 
         $buttons[] = Button::make(__('project.remove.title'))
             ->icon('bs.trash3')
+            ->class('btn cd-btn-danger-ghost')
             ->confirm(__('project.remove.warning'))
             ->method('remove')
             ->canSee($this->task->exists);

@@ -75,6 +75,220 @@
                     @endif
                 </div>
             </div>
+
+            <div class="tw-card tw-bottom">
+                <div class="tw-tabs" role="tablist">
+                    <button type="button" class="tw-tabs__btn is-active" data-tw-tab="discussion">Обсуждение <span>{{ $discussion->where('is_system', false)->count() }}</span></button>
+                    <button type="button" class="tw-tabs__btn" data-tw-tab="files">Вложения <span>{{ $task->attachment->count() }}</span></button>
+                    <button type="button" class="tw-tabs__btn" data-tw-tab="history">История <span>{{ $history->count() }}</span></button>
+                    <button type="button" class="tw-tabs__btn" data-tw-tab="commits">Коммиты</button>
+                </div>
+
+                <div class="tw-tab-panel is-active" data-tw-panel="discussion">
+                    <div class="tw-discussion tw-discussion--docked">
+                        <div class="tw-feed" id="task-discussion-feed">
+                            @forelse($discussion->where('is_system', false) as $comment)
+                                @php
+                                    $isMine = (int)($comment->user_id) === (int)auth()->id();
+                                    $parent = $comment->parent;
+                                @endphp
+                                <article class="tw-msg {{ $isMine ? 'tw-msg--mine' : '' }}"
+                                         id="comment-{{ $comment->id }}"
+                                         data-comment-id="{{ $comment->id }}"
+                                         data-author="{{ $comment->user?->displayName() ?? 'Участник' }}">
+                                    @if($parent)
+                                        <div class="tw-msg__reply-to">
+                                            Ответ на {{ $parent->user?->displayName() ?? 'сообщение' }}:
+                                            <span>{{ \Illuminate\Support\Str::limit(strip_tags($parent->plain_text ?? ''), 80) }}</span>
+                                        </div>
+                                    @endif
+
+                                    <div class="tw-msg__head">
+                                        <strong>{{ $comment->user?->displayName() ?? 'Система' }}</strong>
+                                        <span class="text-muted">{{ $comment->created_at?->format('d.m.Y H:i') }}</span>
+                                    </div>
+
+                                    <div class="tw-msg__body">
+                                        {!! $comment->formatted_text !!}
+                                    </div>
+
+                                    @if($comment->attachment->isNotEmpty())
+                                        <div class="tw-msg__files">
+                                            @foreach($comment->attachment as $file)
+                                                @php
+                                                    $fileMime = strtolower((string) ($file->mime ?? ''));
+                                                    $fileExt = strtolower((string) ($file->extension ?? pathinfo((string) $file->original_name, PATHINFO_EXTENSION)));
+                                                    $isImage = str_starts_with($fileMime, 'image/')
+                                                        || in_array($fileExt, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'], true);
+                                                    $fileUrl = route('platform.task.attachment.download', ['attachment' => $file, 'inline' => 1]);
+                                                    $downloadUrl = route('platform.task.attachment.download', $file);
+                                                @endphp
+                                                @if($isImage)
+                                                    <a href="{{ $fileUrl }}"
+                                                       class="tw-msg__image"
+                                                       data-bx-lightbox="{{ $fileUrl }}"
+                                                       title="{{ $file->original_name }}">
+                                                        <img src="{{ $fileUrl }}"
+                                                             alt="{{ $file->original_name }}"
+                                                             loading="lazy"
+                                                             decoding="async">
+                                                    </a>
+                                                @else
+                                                    <a href="{{ $downloadUrl }}" class="tw-msg__file-badge">
+                                                        <span class="tw-msg__file-ext">{{ $fileExt ?: 'file' }}</span>
+                                                        <span class="tw-msg__file-name">{{ $file->original_name }}</span>
+                                                    </a>
+                                                @endif
+                                            @endforeach
+                                        </div>
+                                    @endif
+
+                                    @if($canDiscuss)
+                                        <div class="tw-msg__actions">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-link px-0 tw-reply-btn"
+                                                    data-parent-id="{{ $comment->id }}"
+                                                    data-author="{{ $comment->user?->displayName() ?? 'участник' }}">
+                                                Ответить
+                                            </button>
+                                        </div>
+                                    @endif
+                                </article>
+                            @empty
+                                <div class="text-muted text-center py-4">Пока нет сообщений</div>
+                            @endforelse
+                        </div>
+
+                        @if($canDiscuss)
+                            <div class="tw-composer" id="tw-composer">
+                                <input type="hidden" id="comment-parent-id" value="">
+                                <div id="tw-reply-banner" class="tw-composer__reply d-none">
+                                    <div>Ответ для <strong id="tw-reply-author"></strong></div>
+                                    <button type="button" class="btn btn-sm btn-link" id="tw-reply-cancel">Отмена</button>
+                                </div>
+
+                                <div class="tw-rte" id="tw-rte">
+                                    <div class="tw-rte__toolbar" role="toolbar" aria-label="Форматирование">
+                                        <button type="button" class="tw-rte__btn" data-cmd="bold" title="Жирный (Ctrl+B)" aria-label="Жирный"><strong>B</strong></button>
+                                        <button type="button" class="tw-rte__btn" data-cmd="italic" title="Курсив (Ctrl+I)" aria-label="Курсив"><em>I</em></button>
+                                        <button type="button" class="tw-rte__btn" data-cmd="underline" title="Подчёркнутый" aria-label="Подчёркнутый"><span class="tw-rte__u">U</span></button>
+                                        <button type="button" class="tw-rte__btn" data-cmd="strikeThrough" title="Зачёркнутый" aria-label="Зачёркнутый"><span class="tw-rte__s">S</span></button>
+                                        <span class="tw-rte__sep" aria-hidden="true"></span>
+                                        <button type="button" class="tw-rte__btn" data-cmd="insertUnorderedList" title="Маркированный список" aria-label="Список">
+                                            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm3-1.5h9v1H5v-1zm0 5h9v1H5v-1zm0 5h9v1H5v-1zM2 9a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm0 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
+                                        </button>
+                                        <button type="button" class="tw-rte__btn" data-cmd="insertOrderedList" title="Нумерованный список" aria-label="Нумерованный список">
+                                            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.003 2.5a.5.5 0 0 1 .5-.5H3.5v3H2.75V4H2.5a.5.5 0 0 1 0-1h.25V2.5h-.247a.5.5 0 0 1-.5-.5zM5 2.5h9v1H5v-1zm0 5h9v1H5v-1zm0 5h9v1H5v-1zM2.5 7.5h.75v.25H2.25v.75h1.5V7H2.5v.5zm.75 4.25H2.5v.75h1.5V11H2.5v1.5h.75v-.75z"/></svg>
+                                        </button>
+                                        <button type="button" class="tw-rte__btn" data-cmd="formatBlock" data-value="pre" title="Блок кода" aria-label="Код"><span class="tw-rte__code">&lt;/&gt;</span></button>
+                                        <button type="button" class="tw-rte__btn" data-action="link" title="Ссылка" aria-label="Ссылка">
+                                            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.354 5.5H4a3 3 0 0 0 0 6h3a3 3 0 0 0 2.83-4H9c-.386 0-.72.244-.872.604A2 2 0 0 1 7 10.5H4a2 2 0 1 1 0-4h1.535c.218-.376.495-.74.82-1zM9.646 10.5H12a3 3 0 1 0 0-6H9a3 3 0 0 0-2.83 4h.808c.386 0 .72-.244.872-.604A2 2 0 0 1 9 5.5h3a2 2 0 1 1 0 4h-1.535a6 6 0 0 1-.82 1z"/></svg>
+                                        </button>
+                                        <span class="tw-rte__hint">Ctrl+Enter — отправить</span>
+                                    </div>
+                                    <div class="tw-rte__editor-wrap" id="tw-composer-editor-wrap">
+                                        <div id="tw-rte-editor"
+                                             class="tw-rte__editor is-empty"
+                                             contenteditable="true"
+                                             role="textbox"
+                                             aria-multiline="true"
+                                             data-placeholder="Написать комментарий…"></div>
+                                        <div class="tw-rte__resize" id="tw-composer-resize" title="Потяните, чтобы изменить высоту"></div>
+                                    </div>
+                                    <div class="tw-composer__preview d-none" id="tw-files-preview"></div>
+                                    <div class="tw-rte__footer">
+                                        <label class="tw-rte__attach" title="Прикрепить файл (до 256 МБ)" for="tw-composer-files">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                                <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
+                                            </svg>
+                                            <span>Прикрепить</span>
+                                            <input type="file" id="tw-composer-files" multiple accept="image/*,.pdf,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.exe,.msi,.psd,.fig">
+                                        </label>
+                                        <span class="tw-composer__files-label text-muted small d-none" id="tw-files-label"></span>
+                                        <button type="button"
+                                                class="tw-rte__send"
+                                                id="tw-composer-send"
+                                                data-url="{{ url()->current() }}/addComment"
+                                                data-csrf="{{ csrf_token() }}">
+                                            Отправить
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        @else
+                            <div class="alert alert-warning mb-0 mt-2">Нет прав писать в обсуждении</div>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="tw-tab-panel" data-tw-panel="files" hidden>
+                    <div class="tw-files-grid">
+                        @forelse($task->attachment as $file)
+                            @php
+                                $fileMime = strtolower((string) ($file->mime ?? ''));
+                                $fileExt = strtolower((string) ($file->extension ?? pathinfo((string) $file->original_name, PATHINFO_EXTENSION)));
+                                $isImage = str_starts_with($fileMime, 'image/')
+                                    || in_array($fileExt, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'], true);
+                                $fileUrl = route('platform.task.attachment.download', ['attachment' => $file, 'inline' => 1]);
+                                $downloadUrl = route('platform.task.attachment.download', $file);
+                                $sizeLabel = method_exists($file, 'size') || isset($file->size)
+                                    ? number_format(((int) $file->size) / 1048576, 2) . ' МБ'
+                                    : '';
+                            @endphp
+                            <div class="tw-file-card">
+                                @if($isImage)
+                                    <a href="{{ $fileUrl }}" class="tw-file-card__preview" data-bx-lightbox="{{ $fileUrl }}" title="{{ $file->original_name }}">
+                                        <img src="{{ $fileUrl }}" alt="{{ $file->original_name }}" loading="lazy" decoding="async">
+                                    </a>
+                                @else
+                                    <div class="tw-file-card__icon" title="{{ $fileExt ?: 'file' }}">
+                                        <span>{{ strtoupper($fileExt ?: 'FILE') }}</span>
+                                    </div>
+                                @endif
+                                <div class="tw-file-card__meta">
+                                    <div class="tw-file-card__name" title="{{ $file->original_name }}">{{ $file->original_name }}</div>
+                                    @if($sizeLabel)
+                                        <div class="tw-file-card__size text-muted">{{ $sizeLabel }}</div>
+                                    @endif
+                                    <a class="btn btn-sm btn-outline-secondary" href="{{ $downloadUrl }}">Скачать</a>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="text-muted small py-3">Нет вложений у задачи</div>
+                        @endforelse
+                    </div>
+                </div>
+
+                <div class="tw-tab-panel" data-tw-panel="history" hidden>
+                    <div class="tw-feed tw-feed--history">
+                        <div class="tw-history-head">
+                            <div class="fw-semibold">События</div>
+                            <div class="small text-muted">История изменений задачи</div>
+                        </div>
+                        @forelse($history as $comment)
+                            <article class="tw-event">
+                                <div class="tw-event__meta">
+                                    <strong class="tw-event__user">{{ $comment->user?->displayName() ?? 'Система' }}</strong>
+                                    <time class="tw-event__time">{{ $comment->created_at?->locale('ru')->translatedFormat('j F, H:i') }}</time>
+                                </div>
+                                <div class="tw-event__body">{!! $comment->formatted_text !!}</div>
+                            </article>
+                        @empty
+                            <div class="text-muted text-center py-4">История пока пуста — события появятся при смене статуса, связях и других действиях</div>
+                        @endforelse
+                    </div>
+                </div>
+
+                <div class="tw-tab-panel" data-tw-panel="commits" hidden>
+                    <div class="tw-commits-empty">
+                        <div class="fw-semibold mb-1">Коммиты</div>
+                        <p class="text-muted small mb-0">
+                            Вкладка готова под интеграцию с Git (как в Яндекс Трекере).
+                            Пока коммиты сюда не подтягиваются — подключение репозитория можно добавить отдельно.
+                        </p>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <aside class="task-workspace__sidebar">
@@ -241,7 +455,7 @@
 
                 @if($canManageLinks)
                     <button type="button"
-                            class="btn btn-sm btn-outline-primary w-100 mt-2"
+                            class="btn btn-sm btn-default w-100 mt-2 tw-related-add-btn"
                             id="tw-open-link-modal"
                             data-add-url="{{ url()->current() }}/addLink"
                             data-search-url="{{ route('platform.systems.tasks.link-search') }}"
@@ -256,225 +470,12 @@
             @if(!empty($show_time_link) && !empty($time_route))
                 <div class="tw-card mt-3">
                     <div class="fw-semibold mb-1">Учёт времени</div>
-                    <a href="{{ $time_route }}" class="btn btn-sm btn-outline-primary w-100">Журнал времени</a>
+                    <a href="{{ $time_route }}" class="btn btn-sm btn-default w-100">Журнал времени</a>
                 </div>
             @endif
         </aside>
     </div>
 
-    <div class="tw-card tw-bottom mt-3">
-        <div class="tw-tabs" role="tablist">
-            <button type="button" class="tw-tabs__btn is-active" data-tw-tab="discussion">Обсуждение <span>{{ $discussion->where('is_system', false)->count() }}</span></button>
-            <button type="button" class="tw-tabs__btn" data-tw-tab="files">Вложения <span>{{ $task->attachment->count() }}</span></button>
-            <button type="button" class="tw-tabs__btn" data-tw-tab="history">История <span>{{ $history->count() }}</span></button>
-            <button type="button" class="tw-tabs__btn" data-tw-tab="commits">Коммиты</button>
-        </div>
-
-        <div class="tw-tab-panel is-active" data-tw-panel="discussion">
-            <div class="tw-discussion tw-discussion--docked">
-                <div class="tw-feed" id="task-discussion-feed">
-                    @forelse($discussion->where('is_system', false) as $comment)
-                        @php
-                            $isMine = (int)($comment->user_id) === (int)auth()->id();
-                            $parent = $comment->parent;
-                        @endphp
-                        <article class="tw-msg {{ $isMine ? 'tw-msg--mine' : '' }}"
-                                 id="comment-{{ $comment->id }}"
-                                 data-comment-id="{{ $comment->id }}"
-                                 data-author="{{ $comment->user?->displayName() ?? 'Участник' }}">
-                            @if($parent)
-                                <div class="tw-msg__reply-to">
-                                    Ответ на {{ $parent->user?->displayName() ?? 'сообщение' }}:
-                                    <span>{{ \Illuminate\Support\Str::limit(strip_tags($parent->plain_text ?? ''), 80) }}</span>
-                                </div>
-                            @endif
-
-                            <div class="tw-msg__head">
-                                <strong>{{ $comment->user?->displayName() ?? 'Система' }}</strong>
-                                <span class="text-muted">{{ $comment->created_at?->format('d.m.Y H:i') }}</span>
-                            </div>
-
-                            <div class="tw-msg__body">
-                                {!! $comment->formatted_text !!}
-                            </div>
-
-                            @if($comment->attachment->isNotEmpty())
-                                <div class="tw-msg__files">
-                                    @foreach($comment->attachment as $file)
-                                        @php
-                                            $fileMime = strtolower((string) ($file->mime ?? ''));
-                                            $fileExt = strtolower((string) ($file->extension ?? pathinfo((string) $file->original_name, PATHINFO_EXTENSION)));
-                                            $isImage = str_starts_with($fileMime, 'image/')
-                                                || in_array($fileExt, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'], true);
-                                            $fileUrl = route('platform.task.attachment.download', ['attachment' => $file, 'inline' => 1]);
-                                            $downloadUrl = route('platform.task.attachment.download', $file);
-                                        @endphp
-                                        @if($isImage)
-                                            <a href="{{ $fileUrl }}"
-                                               class="tw-msg__image"
-                                               data-bx-lightbox="{{ $fileUrl }}"
-                                               title="{{ $file->original_name }}">
-                                                <img src="{{ $fileUrl }}"
-                                                     alt="{{ $file->original_name }}"
-                                                     loading="lazy"
-                                                     decoding="async">
-                                            </a>
-                                        @else
-                                            <a href="{{ $downloadUrl }}" class="tw-msg__file-badge">
-                                                <span class="tw-msg__file-ext">{{ $fileExt ?: 'file' }}</span>
-                                                <span class="tw-msg__file-name">{{ $file->original_name }}</span>
-                                            </a>
-                                        @endif
-                                    @endforeach
-                                </div>
-                            @endif
-
-                            @if($canDiscuss)
-                                <div class="tw-msg__actions">
-                                    <button type="button"
-                                            class="btn btn-sm btn-link px-0 tw-reply-btn"
-                                            data-parent-id="{{ $comment->id }}"
-                                            data-author="{{ $comment->user?->displayName() ?? 'участник' }}">
-                                        Ответить
-                                    </button>
-                                </div>
-                            @endif
-                        </article>
-                    @empty
-                        <div class="text-muted text-center py-4">Пока нет сообщений</div>
-                    @endforelse
-                </div>
-
-                @if($canDiscuss)
-                    <div class="tw-composer" id="tw-composer">
-                        <input type="hidden" id="comment-parent-id" value="">
-                        <div id="tw-reply-banner" class="tw-composer__reply d-none">
-                            <div>Ответ для <strong id="tw-reply-author"></strong></div>
-                            <button type="button" class="btn btn-sm btn-link" id="tw-reply-cancel">Отмена</button>
-                        </div>
-
-                        <div class="tw-rte" id="tw-rte">
-                            <div class="tw-rte__toolbar" role="toolbar" aria-label="Форматирование">
-                                <button type="button" class="tw-rte__btn" data-cmd="bold" title="Жирный (Ctrl+B)" aria-label="Жирный"><strong>B</strong></button>
-                                <button type="button" class="tw-rte__btn" data-cmd="italic" title="Курсив (Ctrl+I)" aria-label="Курсив"><em>I</em></button>
-                                <button type="button" class="tw-rte__btn" data-cmd="underline" title="Подчёркнутый" aria-label="Подчёркнутый"><span class="tw-rte__u">U</span></button>
-                                <button type="button" class="tw-rte__btn" data-cmd="strikeThrough" title="Зачёркнутый" aria-label="Зачёркнутый"><span class="tw-rte__s">S</span></button>
-                                <span class="tw-rte__sep" aria-hidden="true"></span>
-                                <button type="button" class="tw-rte__btn" data-cmd="insertUnorderedList" title="Маркированный список" aria-label="Список">
-                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm3-1.5h9v1H5v-1zm0 5h9v1H5v-1zm0 5h9v1H5v-1zM2 9a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm0 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
-                                </button>
-                                <button type="button" class="tw-rte__btn" data-cmd="insertOrderedList" title="Нумерованный список" aria-label="Нумерованный список">
-                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.003 2.5a.5.5 0 0 1 .5-.5H3.5v3H2.75V4H2.5a.5.5 0 0 1 0-1h.25V2.5h-.247a.5.5 0 0 1-.5-.5zM5 2.5h9v1H5v-1zm0 5h9v1H5v-1zm0 5h9v1H5v-1zM2.5 7.5h.75v.25H2.25v.75h1.5V7H2.5v.5zm.75 4.25H2.5v.75h1.5V11H2.5v1.5h.75v-.75z"/></svg>
-                                </button>
-                                <button type="button" class="tw-rte__btn" data-cmd="formatBlock" data-value="pre" title="Блок кода" aria-label="Код"><span class="tw-rte__code">&lt;/&gt;</span></button>
-                                <button type="button" class="tw-rte__btn" data-action="link" title="Ссылка" aria-label="Ссылка">
-                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.354 5.5H4a3 3 0 0 0 0 6h3a3 3 0 0 0 2.83-4H9c-.386 0-.72.244-.872.604A2 2 0 0 1 7 10.5H4a2 2 0 1 1 0-4h1.535c.218-.376.495-.74.82-1zM9.646 10.5H12a3 3 0 1 0 0-6H9a3 3 0 0 0-2.83 4h.808c.386 0 .72-.244.872-.604A2 2 0 0 1 9 5.5h3a2 2 0 1 1 0 4h-1.535a6 6 0 0 1-.82 1z"/></svg>
-                                </button>
-                                <span class="tw-rte__hint">Ctrl+Enter — отправить</span>
-                            </div>
-                            <div class="tw-rte__editor-wrap" id="tw-composer-editor-wrap">
-                                <div id="tw-rte-editor"
-                                     class="tw-rte__editor is-empty"
-                                     contenteditable="true"
-                                     role="textbox"
-                                     aria-multiline="true"
-                                     data-placeholder="Написать комментарий…"></div>
-                                <div class="tw-rte__resize" id="tw-composer-resize" title="Потяните, чтобы изменить высоту"></div>
-                            </div>
-                            <div class="tw-composer__preview d-none" id="tw-files-preview"></div>
-                            <div class="tw-rte__footer">
-                                <label class="tw-rte__attach" title="Прикрепить файл (до 256 МБ)" for="tw-composer-files">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                        <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
-                                    </svg>
-                                    <span>Прикрепить</span>
-                                    <input type="file" id="tw-composer-files" multiple accept="image/*,.pdf,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.exe,.msi,.psd,.fig">
-                                </label>
-                                <span class="tw-composer__files-label text-muted small d-none" id="tw-files-label"></span>
-                                <button type="button"
-                                        class="tw-rte__send"
-                                        id="tw-composer-send"
-                                        data-url="{{ url()->current() }}/addComment"
-                                        data-csrf="{{ csrf_token() }}">
-                                    Отправить
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                @else
-                    <div class="alert alert-warning mb-0 mt-2">Нет прав писать в обсуждении</div>
-                @endif
-            </div>
-        </div>
-
-        <div class="tw-tab-panel" data-tw-panel="files" hidden>
-            <div class="tw-files-grid">
-                @forelse($task->attachment as $file)
-                    @php
-                        $fileMime = strtolower((string) ($file->mime ?? ''));
-                        $fileExt = strtolower((string) ($file->extension ?? pathinfo((string) $file->original_name, PATHINFO_EXTENSION)));
-                        $isImage = str_starts_with($fileMime, 'image/')
-                            || in_array($fileExt, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'], true);
-                        $fileUrl = route('platform.task.attachment.download', ['attachment' => $file, 'inline' => 1]);
-                        $downloadUrl = route('platform.task.attachment.download', $file);
-                        $sizeLabel = method_exists($file, 'size') || isset($file->size)
-                            ? number_format(((int) $file->size) / 1048576, 2) . ' МБ'
-                            : '';
-                    @endphp
-                    <div class="tw-file-card">
-                        @if($isImage)
-                            <a href="{{ $fileUrl }}" class="tw-file-card__preview" data-bx-lightbox="{{ $fileUrl }}" title="{{ $file->original_name }}">
-                                <img src="{{ $fileUrl }}" alt="{{ $file->original_name }}" loading="lazy" decoding="async">
-                            </a>
-                        @else
-                            <div class="tw-file-card__icon" title="{{ $fileExt ?: 'file' }}">
-                                <span>{{ strtoupper($fileExt ?: 'FILE') }}</span>
-                            </div>
-                        @endif
-                        <div class="tw-file-card__meta">
-                            <div class="tw-file-card__name" title="{{ $file->original_name }}">{{ $file->original_name }}</div>
-                            @if($sizeLabel)
-                                <div class="tw-file-card__size text-muted">{{ $sizeLabel }}</div>
-                            @endif
-                            <a class="btn btn-sm btn-outline-secondary" href="{{ $downloadUrl }}">Скачать</a>
-                        </div>
-                    </div>
-                @empty
-                    <div class="text-muted small py-3">Нет вложений у задачи</div>
-                @endforelse
-            </div>
-        </div>
-
-        <div class="tw-tab-panel" data-tw-panel="history" hidden>
-            <div class="tw-feed tw-feed--history">
-                <div class="tw-history-head">
-                    <div class="fw-semibold">События</div>
-                    <div class="small text-muted">История изменений задачи</div>
-                </div>
-                @forelse($history as $comment)
-                    <article class="tw-event">
-                        <div class="tw-event__meta">
-                            <strong class="tw-event__user">{{ $comment->user?->displayName() ?? 'Система' }}</strong>
-                            <time class="tw-event__time">{{ $comment->created_at?->locale('ru')->translatedFormat('j F, H:i') }}</time>
-                        </div>
-                        <div class="tw-event__body">{!! $comment->formatted_text !!}</div>
-                    </article>
-                @empty
-                    <div class="text-muted text-center py-4">История пока пуста — события появятся при смене статуса, связях и других действиях</div>
-                @endforelse
-            </div>
-        </div>
-
-        <div class="tw-tab-panel" data-tw-panel="commits" hidden>
-            <div class="tw-commits-empty">
-                <div class="fw-semibold mb-1">Коммиты</div>
-                <p class="text-muted small mb-0">
-                    Вкладка готова под интеграцию с Git (как в Яндекс Трекере).
-                    Пока коммиты сюда не подтягиваются — подключение репозитория можно добавить отдельно.
-                </p>
-            </div>
-        </div>
-    </div>
 </div>
 
 @if($canManageLinks)

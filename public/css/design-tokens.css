@@ -343,6 +343,65 @@ a:hover {
     color: var(--cd-text-primary);
 }
 
+.cd-btn-danger-ghost,
+.command-bar .cd-btn-danger-ghost {
+    background-color: var(--cd-bg-surface);
+    border: 1px solid var(--cd-border);
+    color: var(--cd-danger);
+}
+.cd-btn-danger-ghost:hover,
+.command-bar .cd-btn-danger-ghost:hover {
+    background-color: var(--cd-danger-soft);
+    border-color: var(--cd-danger-border);
+    color: var(--cd-danger-hover);
+}
+
+.cd-btn-warning,
+.command-bar .cd-btn-warning {
+    background-color: #FEF3C7;
+    border: 1px solid var(--cd-warning-border);
+    color: #92400E;
+}
+.cd-btn-warning:hover,
+.command-bar .cd-btn-warning:hover {
+    background-color: #FDE68A;
+    border-color: #F59E0B;
+    color: #78350F;
+}
+
+.command-bar .btn-primary,
+body .btn.btn-primary {
+    background-color: var(--cd-accent) !important;
+    border: 1px solid var(--cd-accent) !important;
+    color: var(--cd-text-inverse) !important;
+}
+.command-bar .btn-primary:hover,
+body .btn.btn-primary:hover {
+    background-color: var(--cd-accent-hover) !important;
+    border-color: var(--cd-accent-hover) !important;
+    color: var(--cd-text-inverse) !important;
+}
+.command-bar .btn-success {
+    background-color: var(--cd-success);
+    border: 1px solid var(--cd-success);
+    color: var(--cd-text-inverse);
+}
+.command-bar .btn-success:hover {
+    background-color: var(--cd-success-hover);
+    border-color: var(--cd-success-hover);
+    color: var(--cd-text-inverse);
+}
+.command-bar .btn-danger {
+    background-color: var(--cd-danger);
+    border: 1px solid var(--cd-danger);
+    color: var(--cd-text-inverse);
+}
+.command-bar .btn-danger:hover {
+    background-color: var(--cd-danger-hover);
+    border-color: var(--cd-danger-hover);
+    color: var(--cd-text-inverse);
+}
+
 /* Fix tight gap between SVG icon and text inside Orchid icon-link buttons */
 .btn .icon,
 .btn svg,
