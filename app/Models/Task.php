@@ -423,13 +423,16 @@ class Task extends Model
     {
         $userId = $userId ?? auth()->id();
 
+        if ($this->canManageTask($userId)) {
+            return true;
+        }
+
         // Наблюдатель только пишет в обсуждении
         if ($this->isObserver($userId) && (int) $this->executor_id !== (int) $userId) {
             return false;
         }
 
-        return (int) $this->executor_id === (int) $userId
-            || $this->canManageTask($userId);
+        return (int) $this->executor_id === (int) $userId;
     }
 
     public function participantsForNotify(): array

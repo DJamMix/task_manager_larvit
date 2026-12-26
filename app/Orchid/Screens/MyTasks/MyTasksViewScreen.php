@@ -356,6 +356,18 @@ class MyTasksViewScreen extends Screen
     {
         $this->authorizeAccess($task);
 
+        $uid = (int) $request->user()->id;
+        abort_unless(
+            (int) $task->executor_id === $uid || $task->canManageTask($uid),
+            403,
+            'Оценивать задачу может только назначенный исполнитель'
+        );
+        abort_unless(
+            $task->status === TaskStatusEnum::ESTIMATION->value,
+            403,
+            'Оценка доступна только в статусе «На оценке»'
+        );
+
         $request->validate([
             'task.estimation_hours' => 'required|numeric|max:1000|min:0',
         ]);
