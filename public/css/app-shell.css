@@ -357,7 +357,21 @@
         width: var(--cd-sidebar-collapsed-w, 60px) !important;
         max-width: var(--cd-sidebar-collapsed-w, 60px) !important;
         min-width: var(--cd-sidebar-collapsed-w, 60px) !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
         overflow: hidden !important;
+    }
+
+    html.crewdev-aside-collapsed .aside footer,
+    body.crewdev-aside-collapsed .aside footer {
+        padding: 6px 4px 8px !important;
+    }
+
+    html.crewdev-aside-collapsed .aside footer > div,
+    body.crewdev-aside-collapsed .aside footer > div {
+        overflow: visible !important;
+        background: transparent !important;
+        padding-bottom: 0 !important;
     }
 
     html.crewdev-aside-collapsed .aside .aside-collapse,

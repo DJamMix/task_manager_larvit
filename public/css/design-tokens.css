@@ -362,9 +362,10 @@
 }
 [data-theme="dark"] .card,
 [data-theme="dark"] .modal-content,
+[data-theme="dark"] .modal-body,
 [data-theme="dark"] .dropdown-menu,
 [data-theme="dark"] .popover {
-    background-color: var(--cd-bg-surface);
+    background-color: var(--cd-bg-surface) !important;
     border-color: var(--cd-border);
     color: var(--cd-text-primary);
 }
@@ -372,6 +373,7 @@
 [data-theme="dark"] .modal-footer {
     background-color: var(--cd-bg-surface) !important;
     border-color: var(--cd-border-subtle) !important;
+    color: var(--cd-text-primary);
 }
 [data-theme="dark"] .modal-title {
     color: var(--cd-text-primary);
@@ -545,6 +547,35 @@ a:hover {
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
     outline: none;
     box-shadow: var(--cd-focus-ring);
+}
+.yt-filters__search input:focus,
+.yt-filters__search input:focus-visible,
+.bx-messenger__search-input:focus-visible,
+.ts-control > input:focus,
+.ts-control > input:focus-visible,
+.yt-fchip__select:focus,
+.yt-fchip__select:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+/* Normalize native select dropdown icons across Chromium/Firefox/Safari */
+select::picker-icon {
+    display: none;
+}
+.form-select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%236B7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 10px center !important;
+    background-size: 13px 10px !important;
+    padding-right: 30px !important;
+    line-height: 1.35;
+}
+[data-theme="dark"] .form-select {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%239CA3AF' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
 }
 
 /* ===== Surfaces & Cards ===== */

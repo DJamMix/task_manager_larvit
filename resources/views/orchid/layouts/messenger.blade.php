@@ -2842,6 +2842,7 @@
 
     const ensureVoiceBlobSrc = async (wrap, audio, src) => {
         if (wrap.getAttribute('data-blob-ready') === '1') return true;
+        wrap.dataset.blobLoading = '1';
         try {
             const head = await fetch(src, { method: 'HEAD', credentials: 'same-origin' }).catch(() => null);
             const len = parseInt(head?.headers?.get('Content-Length') || '0', 10) || 0;
@@ -2849,6 +2850,7 @@
                 // Слишком большой для remux — играем по прямой ссылке
                 audio.src = src;
                 wrap.setAttribute('data-blob-ready', '1');
+                wrap.classList.remove('is-error');
                 return true;
             }
 
@@ -2859,6 +2861,7 @@
             if (buf.byteLength > 4 * 1024 * 1024) {
                 audio.src = src;
                 wrap.setAttribute('data-blob-ready', '1');
+                wrap.classList.remove('is-error');
                 return true;
             }
             const headBytes = new Uint8Array(buf.slice(0, 16));
@@ -2880,6 +2883,7 @@
                     audio.src = URL.createObjectURL(wav);
                     wrap.setAttribute('data-blob-ready', '1');
                     wrap.setAttribute('data-audio-type', 'audio/wav');
+                    wrap.classList.remove('is-error');
                     return true;
                 }
             }
@@ -2888,9 +2892,12 @@
             audio.src = URL.createObjectURL(playable);
             wrap.setAttribute('data-blob-ready', '1');
             wrap.setAttribute('data-audio-type', type);
+            wrap.classList.remove('is-error');
             return true;
         } catch (e) {
             return false;
+        } finally {
+            delete wrap.dataset.blobLoading;
         }
     };
 
@@ -2979,7 +2986,11 @@
                 if (wave) wave.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
             };
 
-            audio.addEventListener('loadedmetadata', updateProgress);
+            audio.addEventListener('loadedmetadata', () => {
+                wrap.classList.remove('is-error');
+                updateProgress();
+            });
+            audio.addEventListener('canplay', () => wrap.classList.remove('is-error'));
             audio.addEventListener('timeupdate', updateProgress);
             audio.addEventListener('ended', () => {
                 wrap.classList.remove('is-playing');
@@ -2990,9 +3001,14 @@
                 if (audio.ended) return;
                 wrap.classList.remove('is-playing');
             });
-            audio.addEventListener('play', () => wrap.classList.add('is-playing'));
+            audio.addEventListener('play', () => {
+                wrap.classList.remove('is-error');
+                wrap.classList.add('is-playing');
+            });
             audio.addEventListener('error', () => {
                 wrap.classList.remove('is-playing');
+                if (wrap.dataset.blobLoading === '1' || !audio.getAttribute('src')) return;
+                if (!wrap.hasAttribute('data-blob-ready')) return;
                 wrap.classList.add('is-error');
             });
 

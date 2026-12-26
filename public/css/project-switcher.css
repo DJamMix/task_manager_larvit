@@ -20,6 +20,9 @@
 }
 
 .project-switcher__select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
     background-color: var(--cd-bg-surface, #FFFFFF) !important;
     border: 1px solid var(--cd-border, #E2E5EB) !important;
     border-radius: var(--cd-radius-md, 8px) !important;
@@ -27,7 +30,12 @@
     font-size: 13px !important;
     font-weight: 500;
     height: 34px;
+    line-height: 32px !important;
+    padding: 0 30px 0 10px !important;
     background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%236B7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 10px center !important;
+    background-size: 13px 10px !important;
 }
 
 .project-switcher__select:hover {
@@ -323,7 +331,8 @@
         align-items: center !important;
         justify-content: center !important;
         gap: 0.5rem !important;
-        padding: 0.55rem 0.25rem !important;
+        padding: 0.45rem 0 !important;
+        width: 100% !important;
         overflow: visible !important;
     }
 
