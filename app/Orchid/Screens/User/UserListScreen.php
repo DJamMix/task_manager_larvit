@@ -7,6 +7,7 @@ namespace App\Orchid\Screens\User;
 use App\Orchid\Layouts\User\UserEditLayout;
 use App\Orchid\Layouts\User\UserFiltersLayout;
 use App\Orchid\Layouts\User\UserListLayout;
+use App\Services\UserAccessGuard;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Models\User;
@@ -97,8 +98,10 @@ class UserListScreen extends Screen
         ];
     }
 
-    public function saveUser(Request $request, User $user): void
+    public function saveUser(Request $request, User $user, UserAccessGuard $guard): void
     {
+        abort_unless($guard->canManageUser($request->user(), $user), 403, 'Недостаточно прав для редактирования этого пользователя');
+
         $request->validate([
             'user.name' => 'required|string|max:255',
             'user.position' => 'nullable|string|max:100',
@@ -108,14 +111,17 @@ class UserListScreen extends Screen
             ],
         ]);
 
-        $user->fill($request->input('user'))->save();
+        $user->fill($request->collect('user')->only(['name', 'position', 'email', 'avatar_path'])->toArray())->save();
 
         Toast::info('Пользователь сохранён');
     }
 
-    public function remove(Request $request): void
+    public function remove(Request $request, UserAccessGuard $guard): void
     {
-        User::findOrFail($request->get('id'))->delete();
+        $target = User::findOrFail($request->get('id'));
+        abort_unless($guard->canDeleteUser($request->user(), $target), 403, 'Недостаточно прав для удаления этого пользователя');
+
+        $target->delete();
 
         Toast::info(__('User was removed'));
     }

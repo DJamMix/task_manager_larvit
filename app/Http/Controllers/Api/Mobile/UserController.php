@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Mobile\MobileChatPresenter;
+use App\Services\UserAccessGuard;
 use App\Support\RoleCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -50,7 +51,7 @@ class UserController extends Controller
         return response()->json(['users' => $users]);
     }
 
-    public function meta(Request $request): JsonResponse
+    public function meta(Request $request, UserAccessGuard $guard): JsonResponse
     {
         /** @var User $actor */
         $actor = $request->user();
@@ -58,11 +59,13 @@ class UserController extends Controller
             abort(403);
         }
 
-        $roles = collect(RoleCatalog::definitions())->map(fn ($def, $slug) => [
-            'slug' => $slug,
-            'name' => $def['name'],
-            'description' => $def['description'],
-        ])->values();
+        $roles = collect(RoleCatalog::definitions())
+            ->filter(fn ($def, $slug) => $guard->canAssignRoleSlug($actor, $slug))
+            ->map(fn ($def, $slug) => [
+                'slug' => $slug,
+                'name' => $def['name'],
+                'description' => $def['description'],
+            ])->values();
 
         $projects = Project::query()->orderBy('name')->get(['id', 'name']);
 
@@ -73,7 +76,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function store(Request $request, MobileChatPresenter $presenter): JsonResponse
+    public function store(Request $request, MobileChatPresenter $presenter, UserAccessGuard $guard): JsonResponse
     {
         /** @var User $actor */
         $actor = $request->user();
@@ -95,6 +98,9 @@ class UserController extends Controller
         $slug = $data['role_slug'];
         if (!isset($defs[$slug])) {
             return response()->json(['message' => 'Неизвестная роль'], 422);
+        }
+        if (!$guard->canAssignRoleSlug($actor, $slug)) {
+            abort(403, 'Нет права назначать эту роль');
         }
 
         $perms = [];
@@ -126,12 +132,12 @@ class UserController extends Controller
         ], 201);
     }
 
-    public function impersonate(Request $request, User $user, MobileChatPresenter $presenter): JsonResponse
+    public function impersonate(Request $request, User $user, MobileChatPresenter $presenter, UserAccessGuard $guard): JsonResponse
     {
         /** @var User $actor */
         $actor = $request->user();
-        if (!$actor->hasAccess('platform.systems.users')) {
-            abort(403, 'Нет права входить под другим пользователем');
+        if (!$guard->canImpersonate($actor, $user)) {
+            abort(403, 'Нет права входить под этим пользователем');
         }
 
         $user->load('roles');

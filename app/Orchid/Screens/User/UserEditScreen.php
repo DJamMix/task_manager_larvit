@@ -8,12 +8,14 @@ use App\Orchid\Layouts\Role\RolePermissionLayout;
 use App\Orchid\Layouts\User\UserEditLayout;
 use App\Orchid\Layouts\User\UserPasswordLayout;
 use App\Orchid\Layouts\User\UserRoleLayout;
+use App\Services\UserAccessGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Orchid\Access\Impersonation;
 use App\Models\User;
+use Orchid\Platform\Models\Role;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Button;
 use Orchid\Screen\Screen;
@@ -33,10 +35,11 @@ class UserEditScreen extends Screen
      *
      * @return array
      */
-    public function query(User $user): iterable
+    public function query(User $user, Request $request, UserAccessGuard $guard): iterable
     {
         if ($user->exists) {
             $user->load(['roles', 'projects']);
+            abort_unless($guard->canManageUser($request->user(), $user), 403, 'Недостаточно прав для редактирования этого пользователя');
         }
 
         return [
@@ -72,18 +75,21 @@ class UserEditScreen extends Screen
      */
     public function commandBar(): iterable
     {
+        $guard = app(UserAccessGuard::class);
+        $actor = \request()->user();
+
         return [
             Button::make(__('Impersonate user'))
                 ->icon('bg.box-arrow-in-right')
                 ->confirm(__('You can revert to your original state by logging out.'))
                 ->method('loginAs')
-                ->canSee($this->user->exists && $this->user->id !== \request()->user()->id),
+                ->canSee($this->user->exists && $guard->canImpersonate($actor, $this->user)),
 
             Button::make(__('project.remove.title'))
                 ->icon('bs.trash3')
                 ->confirm(__('project.remove.warning'))
                 ->method('remove')
-                ->canSee($this->user->exists),
+                ->canSee($this->user->exists && $guard->canDeleteUser($actor, $this->user)),
 
             Button::make(__('Save'))
                 ->icon('bs.check-circle')
@@ -130,8 +136,10 @@ class UserEditScreen extends Screen
                         ->canSee($this->user->exists)
                         ->method('save')
                 ),
+        ];
 
-            Layout::block(RolePermissionLayout::class)
+        if (app(UserAccessGuard::class)->canEditDirectPermissions(\request()->user())) {
+            $layouts[] = Layout::block(RolePermissionLayout::class)
                 ->title('Доп. права')
                 ->description('Точечные права поверх ролей — только если нужно исключение.')
                 ->commands(
@@ -140,9 +148,8 @@ class UserEditScreen extends Screen
                         ->icon('bs.check-circle')
                         ->canSee($this->user->exists)
                         ->method('save')
-                ),
-
-        ];
+                );
+        }
 
         return $layouts;
     }
@@ -150,8 +157,13 @@ class UserEditScreen extends Screen
     /**
      * @return \Illuminate\Http\RedirectResponse
      */
-    public function save(User $user, Request $request)
+    public function save(User $user, Request $request, UserAccessGuard $guard)
     {
+        $actor = $request->user();
+        if ($user->exists) {
+            abort_unless($guard->canManageUser($actor, $user), 403, 'Недостаточно прав для редактирования этого пользователя');
+        }
+
         $request->validate([
             'user.name' => 'required|string|max:255',
             'user.position' => 'nullable|string|max:100',
@@ -161,7 +173,13 @@ class UserEditScreen extends Screen
             ],
         ]);
 
-        $roleSlugs = \App\Support\RoleCatalog::resolveSlugs($request->input('user.roles', []));
+        $requestedRoles = collect($request->input('user.roles', []))->filter()->values();
+        $roleSlugs = \App\Support\RoleCatalog::resolveSlugs($requestedRoles);
+
+        foreach ($roleSlugs as $slug) {
+            abort_unless($guard->canAssignRoleSlug($actor, $slug), 403, 'Нет прав назначать выбранную роль');
+        }
+
         $isClientLike = collect($roleSlugs)->contains(fn ($slug) => \App\Support\RoleCatalog::isClientRole($slug));
 
         if ($isClientLike) {
@@ -173,19 +191,22 @@ class UserEditScreen extends Screen
             ]);
         }
 
-        $permissions = collect($request->get('permissions'))
-            ->map(fn ($value, $key) => [base64_decode($key) => $value])
-            ->collapse()
-            ->toArray();
-
         $user->when($request->filled('user.password'), function (Builder $builder) use ($request) {
             $builder->getModel()->password = Hash::make($request->input('user.password'));
         });
 
-        $user
-            ->fill($request->collect('user')->except(['password', 'permissions', 'roles', 'projects'])->toArray())
-            ->forceFill(['permissions' => $permissions])
-            ->save();
+        $user->fill($request->collect('user')->except(['password', 'permissions', 'roles', 'projects'])->toArray());
+
+        if ($guard->canEditDirectPermissions($actor)) {
+            $permissions = collect($request->get('permissions'))
+                ->map(fn ($value, $key) => [base64_decode($key) => $value])
+                ->collapse()
+                ->toArray();
+
+            $user->forceFill(['permissions' => $permissions]);
+        }
+
+        $user->save();
 
         $user->replaceRoles($request->input('user.roles'));
 
@@ -205,8 +226,10 @@ class UserEditScreen extends Screen
      *
      * @return \Illuminate\Http\RedirectResponse
      */
-    public function remove(User $user)
+    public function remove(User $user, Request $request, UserAccessGuard $guard)
     {
+        abort_unless($guard->canDeleteUser($request->user(), $user), 403, 'Недостаточно прав для удаления этого пользователя');
+
         $user->delete();
 
         Toast::info(__('User was removed'));
@@ -217,8 +240,10 @@ class UserEditScreen extends Screen
     /**
      * @return \Illuminate\Http\RedirectResponse
      */
-    public function loginAs(User $user)
+    public function loginAs(User $user, Request $request, UserAccessGuard $guard)
     {
+        abort_unless($guard->canImpersonate($request->user(), $user), 403, 'Недостаточно прав для входа под этим пользователем');
+
         Impersonation::loginAs($user);
 
         Toast::info(__('You are now impersonating this user'));
