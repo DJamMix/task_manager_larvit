@@ -199,15 +199,28 @@
                         @endphp
                         @if($related)
                             <div class="tw-related-item">
+                                @php
+                                    $viewerUser = auth()->user();
+                                    $canOpenRelated = $viewerUser && $related->canView((int) $viewerUser->id);
+                                    $relatedHref = $canOpenRelated
+                                        ? app(\App\Services\DashboardNotifier::class)->taskUrlFor($viewerUser, $related)
+                                        : null;
+                                @endphp
                                 <div class="tw-related-item__main">
                                     <div class="tw-related-item__top">
                                         <span class="tw-related-item__key">{{ $related->displayKey() }}</span>
                                         <span class="tw-related-item__rel">{{ $link->label() }}</span>
                                     </div>
-                                    <a href="{{ route('platform.systems.my_tasks.view', $related) }}" class="tw-related-item__name">
-                                        {{ \Illuminate\Support\Str::limit($related->name, 48) }}
-                                    </a>
-                                    @if($relStatus)
+                                    @if($relatedHref)
+                                        <a href="{{ $relatedHref }}" class="tw-related-item__name">
+                                            {{ \Illuminate\Support\Str::limit($related->name, 48) }}
+                                        </a>
+                                    @else
+                                        <span class="tw-related-item__name text-muted" title="Нет доступа к связанной задаче">
+                                            {{ $related->displayKey() }} (нет доступа)
+                                        </span>
+                                    @endif
+                                    @if($relStatus && $canOpenRelated)
                                         <span class="tw-related-item__status" style="--st:{{ $relStatus->color() }}">{{ $relStatus->label() }}</span>
                                     @endif
                                 </div>
