@@ -198,8 +198,10 @@ class ActEditScreen extends Screen
         return redirect()->route('platform.systems.acts');
     }
 
-    public function downloadWord(Act $act)
+    public function downloadWord(Request $request, Act $act)
     {
+        abort_unless($request->user()?->hasAccess('platform.systems.acts'), 403, 'Нет доступа к актам');
+
         try {
             $act->load(['tasks', 'project']);
 
