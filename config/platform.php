@@ -129,7 +129,7 @@ return [
         'stylesheets' => [
             '/css/design-tokens.css?v=20261226r',
             '/css/footer.css',
-            '/css/app-shell.css?v=20261226r',
+            '/css/app-shell.css?v=20261226s',
             '/css/ui-toast.css?v=20261226k',
             '/css/project-switcher.css?v=20261226r',
             '/css/task-workspace.css?v=20261226s',

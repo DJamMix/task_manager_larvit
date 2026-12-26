@@ -409,15 +409,51 @@
         display: none !important;
     }
 
+    html.crewdev-aside-collapsed .aside > header,
+    body.crewdev-aside-collapsed .aside > header {
+        padding: 12px 0 8px !important;
+        display: flex !important;
+        justify-content: center !important;
+        width: 100% !important;
+    }
+
+    html.crewdev-aside-collapsed .aside > header .header-brand,
+    body.crewdev-aside-collapsed .aside > header .header-brand {
+        margin: 0 !important;
+    }
+
+    html.crewdev-aside-collapsed .aside ul.nav,
+    body.crewdev-aside-collapsed .aside ul.nav {
+        padding: 0 !important;
+        align-items: center !important;
+    }
+
+    html.crewdev-aside-collapsed .aside .nav-item,
+    body.crewdev-aside-collapsed .aside .nav-item {
+        width: 100% !important;
+        justify-content: center !important;
+        padding: 0 !important;
+    }
+
+    html.crewdev-aside-collapsed .aside .divider,
+    body.crewdev-aside-collapsed .aside .divider,
+    html.crewdev-aside-collapsed .aside hr,
+    body.crewdev-aside-collapsed .aside hr {
+        width: 28px !important;
+        margin: 6px auto !important;
+    }
+
     html.crewdev-aside-collapsed .aside a.nav-link,
     body.crewdev-aside-collapsed .aside a.nav-link {
         display: flex !important;
         justify-content: center !important;
         align-items: center !important;
         gap: 0 !important;
-        padding: 9px 0 !important;
-        margin: 2px 8px !important;
-        width: auto !important;
+        width: 36px !important;
+        height: 36px !important;
+        padding: 0 !important;
+        margin: 1px auto !important;
+        border-radius: var(--cd-radius-md, 8px) !important;
         overflow: visible !important;
         white-space: nowrap !important;
         position: relative !important;
@@ -442,8 +478,8 @@
         display: block !important;
         visibility: visible !important;
         position: absolute !important;
-        top: 6px !important;
-        right: 9px !important;
+        top: 5px !important;
+        right: 5px !important;
         width: 8px !important;
         height: 8px !important;
         min-width: 8px !important;
