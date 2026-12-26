@@ -12,6 +12,11 @@ use Orchid\Screen\TD;
 
 class TaskScreen extends Screen
 {
+    public function permission(): ?iterable
+    {
+        return ['platform.systems.tasks'];
+    }
+
     /**
      * Fetch data to be displayed on the screen.
      *

@@ -35,7 +35,6 @@ use App\Orchid\Screens\Task\TaskEditScreen;
 use App\Orchid\Screens\Task\TaskListScreen;
 use App\Orchid\Screens\TaskCategory\TaskCategoryEditScreen;
 use App\Orchid\Screens\TaskCategory\TaskCategoryListScreen;
-use App\Orchid\Screens\TaskScreen;
 use App\Orchid\Screens\Telegram\TelegramConnectScreen;
 use App\Orchid\Screens\User\UserEditScreen;
 use App\Orchid\Screens\User\UserListScreen;
@@ -190,9 +189,6 @@ Route::get('task/attachment/download/{attachment}', function (Attachment $attach
     return response()->download($path, $attachment->original_name);
 })->name('platform.task.attachment.download');
 
-
-// Platform > Tasks
-Route::screen('task', TaskScreen::class)->name('platform.task');
 
 // Platform > System > Tasks
 Route::screen('tasks', TaskListScreen::class)
