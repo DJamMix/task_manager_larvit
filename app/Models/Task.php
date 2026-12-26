@@ -69,6 +69,37 @@ class Task extends Model
         'created_at' => TaskCreatedAtFilter::class,
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $task): void {
+            $statusChanged = $task->isDirty('status');
+            $statusIdChanged = $task->isDirty('status_id');
+
+            if ($statusChanged && !$statusIdChanged && filled($task->status)) {
+                $resolvedId = WorkflowStatus::query()
+                    ->where('slug', (string) $task->status)
+                    ->value('id');
+                if ($resolvedId) {
+                    $task->status_id = (int) $resolvedId;
+                }
+            } elseif ($statusIdChanged && !$statusChanged && $task->status_id) {
+                $resolvedSlug = WorkflowStatus::query()
+                    ->whereKey($task->status_id)
+                    ->value('slug');
+                if ($resolvedSlug) {
+                    $task->status = (string) $resolvedSlug;
+                }
+            } elseif (filled($task->status) && !$task->status_id) {
+                $resolvedId = WorkflowStatus::query()
+                    ->where('slug', (string) $task->status)
+                    ->value('id');
+                if ($resolvedId) {
+                    $task->status_id = (int) $resolvedId;
+                }
+            }
+        });
+    }
+
     /**
      * Get the presenter for the model.
      *
@@ -89,7 +120,7 @@ class Task extends Model
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'description' => strip_tags($this->description),
+            'description' => strip_tags((string) ($this->description ?? '')),
             'status' => $this->status,
             'priority' => $this->priority,
             'type_task' => $this->type_task, // Исправлено с type на type_task
@@ -162,20 +193,24 @@ class Task extends Model
 
     public function statusLabel(): string
     {
-        if ($this->workflowStatus) {
+        if ($this->workflowStatus && (string) $this->workflowStatus->slug === (string) $this->status) {
             return $this->workflowStatus->name;
         }
 
-        return TaskStatusEnum::tryFrom((string) $this->status)?->label() ?? (string) $this->status;
+        return TaskStatusEnum::tryFrom((string) $this->status)?->label()
+            ?? $this->workflowStatus?->name
+            ?? (string) $this->status;
     }
 
     public function statusColor(): string
     {
-        if ($this->workflowStatus) {
+        if ($this->workflowStatus && (string) $this->workflowStatus->slug === (string) $this->status) {
             return $this->workflowStatus->color;
         }
 
-        return TaskStatusEnum::tryFrom((string) $this->status)?->color() ?? '#64748b';
+        return TaskStatusEnum::tryFrom((string) $this->status)?->color()
+            ?? $this->workflowStatus?->color
+            ?? '#64748b';
     }
 
     public function queue(): BelongsTo

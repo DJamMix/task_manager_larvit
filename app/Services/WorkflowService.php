@@ -176,8 +176,7 @@ class WorkflowService
 
     public function allowedTransitions(Task $task, User $actor): array
     {
-        $fromId = $task->status_id
-            ?: WorkflowStatus::query()->where('slug', $task->status)->value('id');
+        $fromId = $this->resolveCurrentStatusId($task);
 
         if (! $fromId) {
             return [];
@@ -235,8 +234,7 @@ class WorkflowService
             ? WorkflowStatus::query()->findOrFail((int) $toStatus)
             : WorkflowStatus::query()->where('slug', (string) $toStatus)->firstOrFail();
 
-        $fromId = $task->status_id
-            ?: WorkflowStatus::query()->where('slug', $task->status)->value('id');
+        $fromId = $this->resolveCurrentStatusId($task);
 
         $allowed = $force && $actor->hasAccess('platform.systems.tasks');
         if (! $allowed && $fromId) {
@@ -273,6 +271,25 @@ class WorkflowService
         }
 
         return $task->fresh(['workflowStatus', 'executor', 'project', 'queue']);
+    }
+
+    private function resolveCurrentStatusId(Task $task): ?int
+    {
+        if (filled($task->status)) {
+            if ($task->relationLoaded('workflowStatus')
+                && $task->workflowStatus
+                && (string) $task->workflowStatus->slug === (string) $task->status
+            ) {
+                return (int) $task->workflowStatus->id;
+            }
+
+            $bySlug = WorkflowStatus::query()->where('slug', (string) $task->status)->value('id');
+            if ($bySlug) {
+                return (int) $bySlug;
+            }
+        }
+
+        return $task->status_id ? (int) $task->status_id : null;
     }
 
     public function graphPayload(): array
