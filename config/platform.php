@@ -127,7 +127,7 @@ return [
 
     'resource' => [
         'stylesheets' => [
-            '/css/design-tokens.css?v=20261226h',
+            '/css/design-tokens.css?v=20261226i',
             '/css/footer.css',
             '/css/app-shell.css?v=20261226c',
             '/css/ui-toast.css?v=20261226b',

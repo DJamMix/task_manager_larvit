@@ -100,25 +100,7 @@ class WelcomeScreen extends Screen
         $layouts = [
             Layout::view('partials.project-context-banner'),
             Layout::view('orchid.layouts.dashboard-header'),
-
-            Layout::metrics([
-                'Активные' => 'metrics.active',
-                'В работе' => 'metrics.in_progress',
-                'Просрочено' => 'metrics.overdue',
-                'Закрыто за месяц' => 'metrics.completed_month',
-                'Часы за неделю' => 'metrics.hours_week',
-                'Часы за месяц' => 'metrics.hours_month',
-            ]),
-
-            Layout::metrics([
-                'Ждут клиента' => 'metrics.waiting_client',
-                'Ждут команду' => 'metrics.waiting_team',
-                'Проекты' => 'metrics.projects',
-                'Всего задач' => 'metrics.total',
-                'Факт / оценка' => 'metrics.estimate_ratio',
-                'Списано всего' => 'metrics.spent_total',
-            ]),
-
+            Layout::view('orchid.layouts.dashboard-metrics'),
             Layout::view('orchid.layouts.dashboard-pipeline'),
 
             Layout::columns([
@@ -166,22 +148,22 @@ class WelcomeScreen extends Screen
                     }),
                 TD::make('end_datetime', 'Дедлайн')
                     ->render(fn (Task $task) => $task->end_datetime
-                        ? $task->end_datetime->format('d.m.Y H:i')
-                        : '—'),
+                        ? '<span class="cd-nowrap cd-tabular text-danger">' . $task->end_datetime->format('d.m.Y H:i') . '</span>'
+                        : '<span class="text-muted">—</span>'),
                 TD::make('status', 'Статус')
-                    ->render(fn (Task $task) => TaskStatusEnum::tryFrom($task->status)?->label() ?? $task->status),
+                    ->render(fn (Task $task) => view('components.task.status', ['status' => $task->status])),
             ]),
             'Недавние изменения' => Layout::table('recent_activity', [
                 TD::make('updated_at', 'Когда')
-                    ->render(fn (Task $task) => $task->updated_at?->format('d.m.Y H:i') ?? '—'),
+                    ->render(fn (Task $task) => '<span class="cd-nowrap cd-tabular text-muted">' . ($task->updated_at?->format('d.m.Y H:i') ?? '—') . '</span>'),
                 TD::make('name', 'Задача')
                     ->render(fn (Task $task) => $this->taskLink($task)),
                 TD::make('project', 'Проект')
-                    ->render(fn (Task $task) => e($task->project?->name ?? '—')),
+                    ->render(fn (Task $task) => '<span class="cd-nowrap">' . e($task->project?->name ?? '—') . '</span>'),
                 TD::make('status', 'Статус')
-                    ->render(fn (Task $task) => TaskStatusEnum::tryFrom($task->status)?->label() ?? $task->status),
+                    ->render(fn (Task $task) => view('components.task.status', ['status' => $task->status])),
                 TD::make('executor', 'Исполнитель')
-                    ->render(fn (Task $task) => e($task->executor?->name ?? '—')),
+                    ->render(fn (Task $task) => '<span class="cd-nowrap">' . e($task->executor?->name ?? '—') . '</span>'),
             ]),
         ]);
 

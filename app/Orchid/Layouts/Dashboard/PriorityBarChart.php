@@ -10,7 +10,9 @@ class PriorityBarChart extends Chart
 {
     protected $type = self::TYPE_BAR;
 
-    protected $height = 320;
+    protected $height = 260;
+
+    protected $colors = ['#4F46E5', '#10B981', '#F59E0B', '#64748B'];
 
     protected $target = 'chart_priority';
 }
