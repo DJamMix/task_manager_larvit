@@ -9,16 +9,19 @@ use App\Orchid\Layouts\User\UserEditLayout;
 use App\Orchid\Layouts\User\UserPasswordLayout;
 use App\Orchid\Layouts\User\UserRoleLayout;
 use App\Services\UserAccessGuard;
+use App\Support\AgentTokenAbilities;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 use Orchid\Access\Impersonation;
 use App\Models\User;
 use Orchid\Platform\Models\Role;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Button;
 use Orchid\Screen\Screen;
+use Orchid\Screen\TD;
 use Orchid\Support\Color;
 use Orchid\Support\Facades\Layout;
 use Orchid\Support\Facades\Toast;
@@ -42,9 +45,14 @@ class UserEditScreen extends Screen
             abort_unless($guard->canManageUser($request->user(), $user), 403, 'Недостаточно прав для редактирования этого пользователя');
         }
 
+        $agentTokens = $user->exists
+            ? $user->tokens()->orderByDesc('id')->get()->filter(fn (PersonalAccessToken $t) => AgentTokenAbilities::isAgentToken($t))->values()
+            : collect();
+
         return [
-            'user'       => $user,
-            'permission' => $user->getStatusPermission(),
+            'user'        => $user,
+            'permission'  => $user->getStatusPermission(),
+            'agentTokens' => $agentTokens,
         ];
     }
 
@@ -151,6 +159,29 @@ class UserEditScreen extends Screen
                 );
         }
 
+        if ($this->user->exists) {
+            $layouts[] = Layout::block(Layout::table('agentTokens', [
+                TD::make('name', 'Название')
+                    ->width('180px')
+                    ->render(fn (PersonalAccessToken $t) => '<span class="text-nowrap">'.e((string) $t->name).'</span>'),
+                TD::make('abilities', 'Scopes')
+                    ->render(fn (PersonalAccessToken $t) => collect($t->abilities ?? [])->map(fn ($a) => '<span class="badge bg-light text-dark border me-1">'.e((string) $a).'</span>')->implode(' ')),
+                TD::make('last_used_at', 'Использован')
+                    ->render(fn (PersonalAccessToken $t) => $t->last_used_at?->format('d.m.Y H:i') ?? '—'),
+                TD::make('expires_at', 'Истекает')
+                    ->render(fn (PersonalAccessToken $t) => $t->expires_at?->format('d.m.Y') ?? 'Бессрочно'),
+                TD::make('actions', '')
+                    ->alignRight()
+                    ->render(fn (PersonalAccessToken $t) => Button::make('Отозвать')
+                        ->novalidate()
+                        ->type(Color::DANGER())
+                        ->confirm('Отозвать токен «'.$t->name.'»?')
+                        ->method('revokeAgentToken', ['token_id' => $t->id])),
+            ]))
+                ->title('API-токены AI-агентов')
+                ->description('Персональные токены пользователя для REST API / MCP. Выпуск доступен самому пользователю в его профиле.');
+        }
+
         return $layouts;
     }
 
@@ -249,5 +280,22 @@ class UserEditScreen extends Screen
         Toast::info(__('You are now impersonating this user'));
 
         return redirect()->route(config('platform.index'));
+    }
+
+    public function revokeAgentToken(User $user, Request $request, UserAccessGuard $guard)
+    {
+        abort_unless($guard->canManageUser($request->user(), $user), 403, 'Недостаточно прав');
+
+        $tokenId = (int) $request->input('token_id', 0);
+        $token = $user->tokens()->whereKey($tokenId)->first();
+        if ($token instanceof PersonalAccessToken && AgentTokenAbilities::isAgentToken($token)) {
+            $name = (string) $token->name;
+            $token->delete();
+            Toast::info("Токен «{$name}» отозван.");
+        } else {
+            Toast::warning('Токен не найден.');
+        }
+
+        return back();
     }
 }
