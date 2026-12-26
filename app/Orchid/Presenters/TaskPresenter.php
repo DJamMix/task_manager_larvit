@@ -136,8 +136,8 @@ class TaskPresenter extends Presenter implements Searchable
     {
         $user = auth()->user();
 
-        if(!$user) {
-            $this->entity->search('');
+        if (!$user) {
+            return $this->entity->search('')->where('id', -1);
         }
 
         if($user->hasAccess('platform.systems.tasks')) {
