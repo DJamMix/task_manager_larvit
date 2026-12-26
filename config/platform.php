@@ -131,7 +131,7 @@ return [
             '/css/footer.css',
             '/css/app-shell.css?v=20261226s',
             '/css/ui-toast.css?v=20261226k',
-            '/css/project-switcher.css?v=20261226r',
+            '/css/project-switcher.css?v=20261226s',
             '/css/task-workspace.css?v=20261226s',
             '/css/act-composer.css?v=20261226j',
         ],
