@@ -56,8 +56,15 @@ class DashboardAnalyticsService
 
         $isEmployee = $user->hasAccess('platform.systems.my_tasks');
         $isClient = $user->hasAccess('platform.systems.client.projects');
+        $isContact = $user->hasAccess('platform.systems.contact.tasks') && $user->isClientContact();
 
-        $role = $isAdmin ? 'admin' : ($isEmployee ? 'employee' : ($isClient ? 'client' : 'user'));
+        $role = match (true) {
+            $isAdmin => 'admin',
+            $isEmployee => 'employee',
+            $isClient => 'client',
+            $isContact => 'contact',
+            default => 'guest',
+        };
 
         return [
             'role' => $role,
@@ -76,27 +83,57 @@ class DashboardAnalyticsService
             $query->where('project_id', $scope['project_id']);
         }
 
+        if ($scope['role'] === 'admin') {
+            return $query;
+        }
+
         if ($scope['role'] === 'employee') {
             $query->where('executor_id', $scope['user_id']);
+
+            return $query;
         }
 
         if ($scope['role'] === 'client') {
             $projectIds = User::find($scope['user_id'])?->projects()->pluck('projects.id') ?? collect();
+            if ($projectIds->isEmpty()) {
+                return $query->whereRaw('1 = 0');
+            }
             $query->whereIn('project_id', $projectIds);
+
+            return $query;
         }
 
-        return $query;
+        if ($scope['role'] === 'contact') {
+            $projectIds = User::find($scope['user_id'])?->projects()->pluck('projects.id') ?? collect();
+            if ($projectIds->isEmpty()) {
+                return $query->whereRaw('1 = 0');
+            }
+            $query->whereIn('project_id', $projectIds)
+                ->whereRaw('JSON_CONTAINS(COALESCE(observers_ids, "[]"), ?)', [json_encode((int) $scope['user_id'])]);
+
+            return $query;
+        }
+
+        return $query->whereRaw('1 = 0');
     }
 
     private function trackingQuery(array $scope): Builder
     {
+        if (!in_array($scope['role'], ['admin', 'employee', 'client'], true)) {
+            return TrackingTime::query()->whereRaw('1 = 0');
+        }
+
         $query = TrackingTime::query()->whereHas('task', function (Builder $q) use ($scope) {
             if (!empty($scope['project_id'])) {
                 $q->where('project_id', $scope['project_id']);
             }
             if ($scope['role'] === 'client') {
                 $projectIds = User::find($scope['user_id'])?->projects()->pluck('projects.id') ?? collect();
-                $q->whereIn('project_id', $projectIds);
+                if ($projectIds->isEmpty()) {
+                    $q->whereRaw('1 = 0');
+                } else {
+                    $q->whereIn('project_id', $projectIds);
+                }
             }
         });
 
@@ -198,17 +235,31 @@ class DashboardAnalyticsService
             $query->where('id', $scope['project_id']);
         }
 
-        if ($scope['role'] === 'client') {
+        if ($scope['role'] === 'admin') {
+            return $query;
+        }
+
+        if ($scope['role'] === 'client' || $scope['role'] === 'contact') {
             $projectIds = User::find($scope['user_id'])?->projects()->pluck('projects.id') ?? collect();
+            if ($projectIds->isEmpty()) {
+                return $query->whereRaw('1 = 0');
+            }
             $query->whereIn('id', $projectIds);
+
+            return $query;
         }
 
         if ($scope['role'] === 'employee') {
             $ids = Task::where('executor_id', $scope['user_id'])->distinct()->pluck('project_id');
+            if ($ids->isEmpty()) {
+                return $query->whereRaw('1 = 0');
+            }
             $query->whereIn('id', $ids);
+
+            return $query;
         }
 
-        return $query;
+        return $query->whereRaw('1 = 0');
     }
 
     private function chartByStatus(array $scope): array
@@ -308,7 +359,7 @@ class DashboardAnalyticsService
 
     private function chartWorkload(array $scope): array
     {
-        if ($scope['role'] === 'employee') {
+        if (!in_array($scope['role'], ['admin', 'client'], true)) {
             return [['name' => 'Нагрузка', 'values' => [0], 'labels' => ['—']]];
         }
 
@@ -345,6 +396,10 @@ class DashboardAnalyticsService
 
     private function chartProjectHours(array $scope): array
     {
+        if (!in_array($scope['role'], ['admin', 'employee', 'client'], true)) {
+            return [['name' => 'Часы', 'values' => [0], 'labels' => ['Нет данных']]];
+        }
+
         $query = TrackingTime::query()
             ->join('tasks', 'tracking_times.task_id', '=', 'tasks.id')
             ->join('projects', 'tasks.project_id', '=', 'projects.id')
@@ -360,6 +415,9 @@ class DashboardAnalyticsService
 
         if ($scope['role'] === 'client') {
             $projectIds = User::find($scope['user_id'])?->projects()->pluck('projects.id') ?? collect();
+            if ($projectIds->isEmpty()) {
+                return [['name' => 'Часы', 'values' => [0], 'labels' => ['Нет данных']]];
+            }
             $query->whereIn('tasks.project_id', $projectIds);
         }
 
@@ -406,27 +464,44 @@ class DashboardAnalyticsService
 
     private function projectHealth(array $scope): Collection
     {
+        if ($scope['role'] === 'guest') {
+            return collect();
+        }
+
         $done = [
             TaskStatusEnum::COMPLETED->value,
             TaskStatusEnum::CANCELED->value,
             TaskStatusEnum::UNPAID->value,
         ];
 
+        $scopeTaskFilter = function (Builder $q) use ($scope): void {
+            if ($scope['role'] === 'employee') {
+                $q->where('executor_id', $scope['user_id']);
+            } elseif ($scope['role'] === 'contact') {
+                $q->whereRaw('JSON_CONTAINS(COALESCE(observers_ids, "[]"), ?)', [json_encode((int) $scope['user_id'])]);
+            }
+        };
+
         return $this->projectsQuery($scope)
             ->withCount([
-                'tasks',
-                'tasks as active_tasks_count' => fn ($q) => $q->whereNotIn('status', $done),
-                'tasks as overdue_tasks_count' => fn ($q) => $q
-                    ->whereNotNull('end_datetime')
-                    ->where('end_datetime', '<', now())
-                    ->whereNotIn('status', $done),
+                'tasks' => fn ($q) => $scopeTaskFilter($q),
+                'tasks as active_tasks_count' => function ($q) use ($done, $scopeTaskFilter) {
+                    $scopeTaskFilter($q);
+                    $q->whereNotIn('status', $done);
+                },
+                'tasks as overdue_tasks_count' => function ($q) use ($done, $scopeTaskFilter) {
+                    $scopeTaskFilter($q);
+                    $q->whereNotNull('end_datetime')
+                        ->where('end_datetime', '<', now())
+                        ->whereNotIn('status', $done);
+                },
             ])
-            ->withSum('tasks as hours_spent_sum', 'hours_spent')
-            ->withSum('tasks as hours_estimated_sum', 'estimation_hours')
+            ->withSum(['tasks as hours_spent_sum' => fn ($q) => $scopeTaskFilter($q)], 'hours_spent')
+            ->withSum(['tasks as hours_estimated_sum' => fn ($q) => $scopeTaskFilter($q)], 'estimation_hours')
             ->orderByDesc('active_tasks_count')
             ->limit(10)
             ->get()
-            ->map(function (Project $project) {
+            ->map(function (Project $project) use ($scope) {
                 $total = (int) $project->tasks_count;
                 $active = (int) $project->active_tasks_count;
                 $doneCount = max(0, $total - $active);
@@ -439,8 +514,8 @@ class DashboardAnalyticsService
                     'active' => $active,
                     'overdue' => (int) $project->overdue_tasks_count,
                     'percent' => $percent,
-                    'spent' => round((float) ($project->hours_spent_sum ?? 0), 1),
-                    'estimated' => round((float) ($project->hours_estimated_sum ?? 0), 1),
+                    'spent' => $scope['role'] === 'contact' ? 0.0 : round((float) ($project->hours_spent_sum ?? 0), 1),
+                    'estimated' => $scope['role'] === 'contact' ? 0.0 : round((float) ($project->hours_estimated_sum ?? 0), 1),
                 ];
             });
     }
@@ -537,7 +612,7 @@ class DashboardAnalyticsService
 
     private function topExecutors(array $scope): Collection
     {
-        if ($scope['role'] === 'employee') {
+        if (!in_array($scope['role'], ['admin', 'client'], true)) {
             return collect();
         }
 
@@ -550,6 +625,14 @@ class DashboardAnalyticsService
 
         if (!empty($scope['project_id'])) {
             $query->where('tasks.project_id', $scope['project_id']);
+        }
+
+        if ($scope['role'] === 'client') {
+            $projectIds = User::find($scope['user_id'])?->projects()->pluck('projects.id') ?? collect();
+            if ($projectIds->isEmpty()) {
+                return collect();
+            }
+            $query->whereIn('tasks.project_id', $projectIds);
         }
 
         return $query

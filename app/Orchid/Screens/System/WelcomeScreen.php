@@ -13,6 +13,7 @@ use App\Orchid\Layouts\Dashboard\ThroughputLineChart;
 use App\Orchid\Layouts\Dashboard\WorkloadBarChart;
 use App\Services\DashboardAnalyticsService;
 use App\Services\ProjectContext;
+use Illuminate\Http\Request;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
@@ -20,6 +21,15 @@ use Orchid\Support\Facades\Layout;
 
 class WelcomeScreen extends Screen
 {
+    public function handle(Request $request, ...$arguments)
+    {
+        if ($request->user()?->isGuestChat()) {
+            return redirect()->route('platform.systems.chats');
+        }
+
+        return parent::handle($request, ...$arguments);
+    }
+
     public function query(DashboardAnalyticsService $analytics, ProjectContext $context): iterable
     {
         $user = auth()->user();

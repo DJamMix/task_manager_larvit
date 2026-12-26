@@ -119,9 +119,14 @@ class ProjectContext
                 return $this->activeProjectsQuery()->orderBy('name')->get();
             }
 
+            if ($user->isGuestChat()) {
+                return collect();
+            }
+
             if (
                 $user->inRole('client')
                 || $user->inRole('client_employer')
+                || $user->isClientContact()
                 || $user->hasAccess('platform.systems.client.projects')
             ) {
                 $query = $user->projects()->orderBy('name');
