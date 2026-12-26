@@ -6,13 +6,14 @@ namespace App\Http\Controllers\Api\Mobile;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AttachmentAccessService;
 use Illuminate\Http\Request;
 use Orchid\Attachment\Models\Attachment;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AttachmentController extends Controller
 {
-    public function show(Request $request, Attachment $attachment): BinaryFileResponse
+    public function show(Request $request, Attachment $attachment, AttachmentAccessService $attachmentAccess): BinaryFileResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -20,7 +21,10 @@ class AttachmentController extends Controller
             abort(401);
         }
 
-        // Authenticated mobile users can fetch attachments by id (same as staff in panel).
+        if (!$attachmentAccess->canAccess($user, $attachment)) {
+            abort(403, 'Нет доступа к файлу');
+        }
+
         $path = storage_path('app/public/' . $attachment->physicalPath());
 
         if (!is_file($path)) {

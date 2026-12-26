@@ -115,7 +115,14 @@ Route::screen('telegram/connect', TelegramConnectScreen::class)
     ->name('platform.telegram.connect');
 
 
-Route::get('task/attachment/download/{attachment}', function (Attachment $attachment) {
+Route::get('task/attachment/download/{attachment}', function (
+    \Illuminate\Http\Request $request,
+    Attachment $attachment,
+    \App\Services\AttachmentAccessService $attachmentAccess
+) {
+    $user = $request->user();
+    abort_unless($user && $attachmentAccess->canAccess($user, $attachment), 403, 'Нет доступа к файлу');
+
     $path = storage_path('app/public/' . $attachment->physicalPath());
 
     if (!file_exists($path)) {
