@@ -46,14 +46,14 @@
                     <div class="yt-status-menu" hidden data-yt-status-menu>
                         <div class="yt-status-menu__label">Перевести в</div>
                         @foreach($statusTransitions as $tr)
-                            <form method="post" action="{{ url()->current() }}/changeStatus">
-                                @csrf
-                                <input type="hidden" name="status" value="{{ $tr['slug'] }}">
-                                <button type="submit" class="yt-status-menu__item">
-                                    <span class="yt-status-menu__dot" style="background:{{ $tr['color'] }}"></span>
-                                    {{ $tr['name'] }}
-                                </button>
-                            </form>
+                            <button type="button"
+                                    class="yt-status-menu__item"
+                                    data-yt-transition-url="{{ url()->current() }}/changeStatus"
+                                    data-yt-transition-status="{{ $tr['slug'] }}"
+                                    data-csrf="{{ csrf_token() }}">
+                                <span class="yt-status-menu__dot" style="background:{{ $tr['color'] }}"></span>
+                                {{ $tr['name'] }}
+                            </button>
                         @endforeach
                     </div>
                 @endif
@@ -921,6 +921,35 @@
     });
     document.addEventListener('click', () => {
         document.querySelectorAll('[data-yt-status-menu]').forEach((m) => m.setAttribute('hidden', ''));
+    });
+
+    document.querySelectorAll('[data-yt-transition-url]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const url = btn.getAttribute('data-yt-transition-url');
+            const status = btn.getAttribute('data-yt-transition-status');
+            const token = btn.getAttribute('data-csrf');
+            if (!url || !status) return;
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = url;
+            form.style.display = 'none';
+            if (token) {
+                const csrfInput = document.createElement('input');
+                csrfInput.type = 'hidden';
+                csrfInput.name = '_token';
+                csrfInput.value = token;
+                form.appendChild(csrfInput);
+            }
+            const statusInput = document.createElement('input');
+            statusInput.type = 'hidden';
+            statusInput.name = 'status';
+            statusInput.value = status;
+            form.appendChild(statusInput);
+            document.body.appendChild(form);
+            form.submit();
+        });
     });
 
     // Простой lightbox для картинок в обсуждении
