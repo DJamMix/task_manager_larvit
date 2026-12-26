@@ -24,7 +24,7 @@ class EnsureAgentAbility
         $token = $user->currentAccessToken();
         if (! $token instanceof PersonalAccessToken || ! AgentTokenAbilities::isAgentToken($token)) {
             return response()->json([
-                'message' => 'Для AI/MCP API требуется персональный токен с явными правами (выпустите его в /admin/profile).',
+                'message' => 'Для AI/MCP API требуется персональный токен с явными правами (выпустите его в /admin/ai-agents).',
             ], 403);
         }
 

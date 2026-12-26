@@ -72,7 +72,7 @@ class McpController extends Controller
             'endpoint' => url('/api/mcp'),
             'openapi' => url('/api/v1/openapi.json'),
             'auth' => 'Bearer <personal-access-token>',
-            'note' => 'Отправляйте JSON-RPC 2.0 POST-запросы на /api/mcp. Токен выпускается в /admin/profile.',
+            'note' => 'Отправляйте JSON-RPC 2.0 POST-запросы на /api/mcp. Токен выпускается в /admin/ai-agents.',
         ]);
     }
 

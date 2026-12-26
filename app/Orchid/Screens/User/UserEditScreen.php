@@ -179,7 +179,7 @@ class UserEditScreen extends Screen
                         ->method('revokeAgentToken', ['token_id' => $t->id])),
             ]))
                 ->title('API-токены AI-агентов')
-                ->description('Персональные токены пользователя для REST API / MCP. Выпуск доступен самому пользователю в его профиле.');
+                ->description('Персональные токены пользователя для REST API / MCP. Выпуск доступен самому пользователю в разделе «AI-агенты / MCP».');
         }
 
         return $layouts;

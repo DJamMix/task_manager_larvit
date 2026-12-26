@@ -123,7 +123,7 @@ class McpServerService
         }
 
         if (! AgentTokenAbilities::allows($user, $definition['ability'])) {
-            return $this->toolError("Нет права «{$definition['ability']}» для вызова {$name}. Проверьте права роли и scopes токена в /admin/profile.");
+            return $this->toolError("Нет права «{$definition['ability']}» для вызова {$name}. Проверьте права роли и scopes токена в /admin/ai-agents.");
         }
 
         try {

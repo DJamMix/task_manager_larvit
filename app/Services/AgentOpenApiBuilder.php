@@ -15,7 +15,7 @@ class AgentOpenApiBuilder
             'info' => [
                 'title' => config('app.name').' Agent API',
                 'version' => '1.0.0',
-                'description' => 'Персональный API для AI-агентов (права = права пользователя в Orchid ∩ abilities токена). Выпуск токена: /admin/profile. MCP-эндпоинт: '.url('/api/mcp'),
+                'description' => 'Персональный API для AI-агентов (права = права пользователя в Orchid ∩ abilities токена). Выпуск токена: /admin/ai-agents. MCP-эндпоинт: '.url('/api/mcp'),
             ],
             'servers' => [
                 ['url' => $baseUrl],

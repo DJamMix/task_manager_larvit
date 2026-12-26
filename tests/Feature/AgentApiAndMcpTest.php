@@ -381,17 +381,24 @@ class AgentApiAndMcpTest extends TestCase
             ->assertJsonCount(3, 'result.prompts');
     }
 
-    public function test_profile_and_admin_user_edit_screens_render_with_token_section(): void
+    public function test_ai_agents_and_admin_user_edit_screens_render_with_token_section(): void
     {
         $admin = $this->createUserWithRole('admin');
         $this->createAgentToken($admin, [AgentTokenAbilities::TASKS_READ], 'UI Check Token');
 
         $this->actingAs($admin)
+            ->get('/admin/ai-agents')
+            ->assertOk()
+            ->assertSee('AI-агенты и MCP')
+            ->assertSee('UI Check Token')
+            ->assertSee('Выпустить токен')
+            ->assertSee('Доступные инструменты MCP');
+
+        // Profile stays clean without embedded MCP token card
+        $this->actingAs($admin)
             ->get('/admin/profile')
             ->assertOk()
-            ->assertSee('API-токены для AI-агентов и MCP')
-            ->assertSee('UI Check Token')
-            ->assertSee('Выпустить AI-токен');
+            ->assertDontSee('UI Check Token');
 
         $this->actingAs($admin)
             ->get("/admin/users/{$admin->id}/edit")
@@ -400,11 +407,11 @@ class AgentApiAndMcpTest extends TestCase
             ->assertSee('UI Check Token');
     }
 
-    public function test_user_can_create_and_revoke_token_via_profile_screen(): void
+    public function test_user_can_create_and_revoke_token_via_ai_agents_screen(): void
     {
         $employee = $this->createUserWithRole('employee');
 
-        $res = $this->actingAs($employee)->post('/admin/profile/createAgentToken', [
+        $res = $this->actingAs($employee)->post('/admin/ai-agents/createAgentToken', [
             'agent_token' => [
                 'name' => 'Claude Code Test',
                 'expires_days' => '90',
@@ -416,17 +423,17 @@ class AgentApiAndMcpTest extends TestCase
             ],
         ]);
 
-        $res->assertRedirect('/admin/profile');
+        $res->assertRedirect('/admin/ai-agents');
         $res->assertSessionHas('new_agent_token');
 
         $token = $employee->tokens()->where('name', 'Claude Code Test')->first();
         $this->assertNotNull($token);
         $this->assertEqualsCanonicalizing(['tasks:read', 'tasks:create'], $token->abilities);
 
-        // Revoke via profile screen
+        // Revoke via AI agents screen
         $this->actingAs($employee)
-            ->post('/admin/profile/revokeAgentToken?token_id='.$token->id)
-            ->assertRedirect('/admin/profile');
+            ->post('/admin/ai-agents/revokeAgentToken?token_id='.$token->id)
+            ->assertRedirect('/admin/ai-agents');
 
         $this->assertNull($employee->tokens()->whereKey($token->id)->first());
     }
@@ -722,7 +729,7 @@ class AgentApiAndMcpTest extends TestCase
 
         // Empty abilities -> does not create token
         $this->actingAs($userA)
-            ->post('/admin/profile/createAgentToken', [
+            ->post('/admin/ai-agents/createAgentToken', [
                 'agent_token' => [
                     'name' => 'Empty Scopes',
                     'expires_days' => '30',
@@ -734,7 +741,7 @@ class AgentApiAndMcpTest extends TestCase
 
         // User A cannot revoke User B's token
         $this->actingAs($userA)
-            ->post('/admin/profile/revokeAgentToken?token_id='.$tokB->accessToken->id)
+            ->post('/admin/ai-agents/revokeAgentToken?token_id='.$tokB->accessToken->id)
             ->assertRedirect();
         $this->assertNotNull($userB->tokens()->whereKey($tokB->accessToken->id)->first());
     }

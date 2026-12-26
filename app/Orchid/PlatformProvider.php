@@ -39,6 +39,8 @@ class PlatformProvider extends OrchidServiceProvider
         $isClientMenu = (bool) ($user?->hasAccess('platform.systems.client.projects')
             && ! $user?->hasAccess('platform.systems.tasks'));
         $showChatsHeading = ! $user?->hasAccess('platform.systems.my_tasks');
+        $showAiAgents = $user instanceof \App\Models\User
+            && \App\Support\AgentTokenAbilities::availableFor($user) !== [];
 
         return [
             Menu::make(__('adminpanel.MyTasks'))
@@ -64,6 +66,12 @@ class PlatformProvider extends OrchidServiceProvider
                 ->permission('platform.systems.chats')
                 ->title($showChatsHeading ? 'Коммуникация' : null)
                 ->badge(fn () => $this->chatsBadgeCount())
+                ->divider(! $showAiAgents),
+
+            Menu::make('AI-агенты / MCP')
+                ->icon('bs.cpu')
+                ->route('platform.systems.ai_agents')
+                ->canSee($showAiAgents)
                 ->divider(),
 
             Menu::make('Наблюдаемые задачи')

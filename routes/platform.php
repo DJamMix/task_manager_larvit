@@ -59,6 +59,13 @@ Route::screen('profile', UserProfileScreen::class)
         ->parent('platform.index')
         ->push(__('Profile'), route('platform.profile')));
 
+// Platform > AI Agents & MCP
+Route::screen('ai-agents', \App\Orchid\Screens\System\AiAgentsScreen::class)
+    ->name('platform.systems.ai_agents')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push('AI-агенты / MCP', route('platform.systems.ai_agents')));
+
 // Platform > System > Users > User
 Route::screen('users/{user}/edit', UserEditScreen::class)
     ->name('platform.systems.users.edit')
