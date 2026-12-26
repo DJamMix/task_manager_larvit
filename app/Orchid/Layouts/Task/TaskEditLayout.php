@@ -66,7 +66,18 @@ class TaskEditLayout extends Rows
 
             Group::make([
                 Select::make('task.executor_id')
-                    ->options(User::optionsForSelect())
+                    ->options(User::optionsForSelect(function ($query) use ($task) {
+                        $currentId = (int) ($task?->executor_id ?? 0);
+                        $query->where(function ($w) use ($currentId) {
+                            $w->where(function ($staff) {
+                                $staff->where(fn ($b) => $b->where('is_bot', false)->orWhereNull('is_bot'))
+                                    ->whereHas('roles', fn ($r) => $r->whereIn('slug', \App\Support\RoleCatalog::STAFF_SLUGS));
+                            });
+                            if ($currentId > 0) {
+                                $w->orWhere('id', $currentId);
+                            }
+                        });
+                    }))
                     ->title(__('task.executor_id'))
                     ->empty('Не выбран')
                     ->width('50%'),
