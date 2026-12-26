@@ -53,9 +53,11 @@ class BoardScreen extends Screen
         }
 
         // Фильтры (как в Трекере)
-        $assignee = (string) $request->input('assignee', $this->canManage ? 'all' : 'me');
-        if (! in_array($assignee, ['me', 'all', 'unassigned'], true) && ! ctype_digit($assignee)) {
-            $assignee = $this->canManage ? 'all' : 'me';
+        $assignee = $this->canManage
+            ? (string) $request->input('assignee', 'all')
+            : 'me';
+        if ($this->canManage && ! in_array($assignee, ['me', 'all', 'unassigned'], true) && ! ctype_digit($assignee)) {
+            $assignee = 'all';
         }
 
         $projectId = $request->integer('project') ?: null;
@@ -69,7 +71,7 @@ class BoardScreen extends Screen
 
         $tasksQuery = Task::query()
             ->select([
-                'id', 'name', 'priority', 'type_task', 'executor_id', 'status_id', 'status',
+                'id', 'name', 'priority', 'type_task', 'executor_id', 'creator_id', 'observers_ids', 'status_id', 'status',
                 'queue_id', 'project_id', 'sprint_id', 'queue_number', 'board_sort',
             ])
             ->with([
@@ -77,7 +79,7 @@ class BoardScreen extends Screen
                 'workflowStatus:id,name,slug,color',
                 'queue:id,key,name',
             ])
-            ->when($board?->project_id && ! $projectId, fn ($qq) => $qq->where('project_id', $board->project_id))
+            ->when($board?->project_id && ! $projectId && $this->canManage, fn ($qq) => $qq->where('project_id', $board->project_id))
             ->when($projectId, fn ($qq) => $qq->where('project_id', $projectId))
             ->when($sprint, fn ($qq) => $qq->where('sprint_id', $sprint->id))
             ->when($priority, fn ($qq) => $qq->where('priority', $priority))
@@ -100,7 +102,14 @@ class BoardScreen extends Screen
                 });
             });
 
-        if ($assignee === 'me') {
+        if (! $this->canManage) {
+            $uid = (int) $user->id;
+            $tasksQuery->where(function ($w) use ($uid) {
+                $w->where('executor_id', $uid)
+                    ->orWhere('creator_id', $uid)
+                    ->orWhereRaw('JSON_CONTAINS(COALESCE(observers_ids, "[]"), ?)', [json_encode($uid)]);
+            });
+        } elseif ($assignee === 'me') {
             $tasksQuery->where('executor_id', $user->id);
         } elseif ($assignee === 'unassigned') {
             $tasksQuery->whereNull('executor_id');
@@ -159,12 +168,19 @@ class BoardScreen extends Screen
             'board' => $board?->id,
         ];
 
-        $employees = Cache::remember('board.filter_assignees', 120, function () {
-            return User::query()
-                ->whereDoesntHave('roles', fn ($r) => $r->whereIn('slug', ['client', 'client_employer', 'client_contact']))
-                ->orderBy('name')
-                ->get(['id', 'name', 'position', 'avatar_path']);
-        });
+        $employees = $this->canManage
+            ? Cache::remember('board.filter_assignees.v2', 120, function () {
+                return User::query()
+                    ->where(fn ($q) => $q->where('is_bot', false)->orWhereNull('is_bot'))
+                    ->whereHas('roles', fn ($r) => $r->whereIn('slug', \App\Support\RoleCatalog::STAFF_SLUGS))
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'position', 'avatar_path']);
+            })
+            : collect();
+
+        $filterProjects = $this->canManage
+            ? Cache::remember('board.filter_projects', 120, fn () => Project::query()->orderBy('name')->get(['id', 'name']))
+            : app(\App\Services\ProjectContext::class)->projectsForUser($user);
 
         $quickFilters = $this->quickFiltersForBoard($user, $board?->id);
         $activeQuickId = $this->matchQuickFilterId($quickFilters, $filters);
@@ -188,7 +204,7 @@ class BoardScreen extends Screen
             'can_manage' => $this->canManage,
             'move_url' => route('platform.systems.boards.move'),
             'csrf' => csrf_token(),
-            'filter_projects' => Cache::remember('board.filter_projects', 120, fn () => Project::query()->orderBy('name')->get(['id', 'name'])),
+            'filter_projects' => $filterProjects,
             'filter_queues' => Cache::remember('board.filter_queues', 120, fn () => TaskQueue::query()->orderBy('key')->get(['id', 'key', 'name'])),
             'filter_priorities' => collect(TaskPriorityEnum::cases())->mapWithKeys(
                 fn (TaskPriorityEnum $p) => [$p->value => method_exists($p, 'label') ? $p->label() : $p->value]

@@ -159,17 +159,19 @@
                 @endif
             </div>
 
-            <div class="yt-fchip has-value">
-                <span class="yt-fchip__name">Исполнитель</span>
-                <select name="assignee" class="yt-fchip__select" aria-label="Исполнитель">
-                    <option value="me" @selected($assignee === 'me')>Я</option>
-                    <option value="all" @selected($assignee === 'all')>Все</option>
-                    <option value="unassigned" @selected($assignee === 'unassigned')>Не назначен</option>
-                    @foreach($filter_assignees as $u)
-                        <option value="{{ $u['id'] }}" @selected((string)$assignee === (string)$u['id'])>{{ $u['name'] }}</option>
-                    @endforeach
-                </select>
-            </div>
+            @if($canManage)
+                <div class="yt-fchip has-value">
+                    <span class="yt-fchip__name">Исполнитель</span>
+                    <select name="assignee" class="yt-fchip__select" aria-label="Исполнитель">
+                        <option value="me" @selected($assignee === 'me')>Я</option>
+                        <option value="all" @selected($assignee === 'all')>Все</option>
+                        <option value="unassigned" @selected($assignee === 'unassigned')>Не назначен</option>
+                        @foreach($filter_assignees as $u)
+                            <option value="{{ $u['id'] }}" @selected((string)$assignee === (string)$u['id'])>{{ $u['name'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
 
             <div class="yt-fchip {{ filled($filters['project'] ?? null) ? 'has-value' : '' }}">
                 <span class="yt-fchip__name">Проект</span>
@@ -228,14 +230,16 @@
                    class="yt-qf {{ $assignee === 'me' && ! $activeQuickId && ! $hasAdvanced ? 'is-active' : '' }}">
                     Мои задачи
                 </a>
-                <a href="{{ $boardUrl(['assignee' => 'all'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
-                   class="yt-qf {{ $assignee === 'all' && ! $activeQuickId && ! filled($filters['q'] ?? null) && ! filled($filters['project'] ?? null) && ! filled($filters['priority'] ?? null) && ! filled($filters['queue'] ?? null) && ! filled($filters['type'] ?? null) && ! filled($filters['sprint'] ?? null) ? 'is-active' : '' }}">
-                    Все задачи
-                </a>
-                <a href="{{ $boardUrl(['assignee' => 'unassigned'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
-                   class="yt-qf {{ $assignee === 'unassigned' && ! $activeQuickId ? 'is-active' : '' }}">
-                    Без исполнителя
-                </a>
+                @if($canManage)
+                    <a href="{{ $boardUrl(['assignee' => 'all'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
+                       class="yt-qf {{ $assignee === 'all' && ! $activeQuickId && ! filled($filters['q'] ?? null) && ! filled($filters['project'] ?? null) && ! filled($filters['priority'] ?? null) && ! filled($filters['queue'] ?? null) && ! filled($filters['type'] ?? null) && ! filled($filters['sprint'] ?? null) ? 'is-active' : '' }}">
+                        Все задачи
+                    </a>
+                    <a href="{{ $boardUrl(['assignee' => 'unassigned'], ['q', 'project', 'priority', 'queue', 'type', 'sprint']) }}"
+                       class="yt-qf {{ $assignee === 'unassigned' && ! $activeQuickId ? 'is-active' : '' }}">
+                        Без исполнителя
+                    </a>
+                @endif
 
                 @foreach($quickFilters as $qf)
                     @php
