@@ -55,14 +55,13 @@ class TaskEditLayout extends Rows
         }
 
         return [
-            Group::make([
-                Input::make('task.name')
-                    ->type('text')
-                    ->max(255)
-                    ->required()
-                    ->title(__('task.name'))
-                    ->placeholder(__('task.name')),
-            ])->fullWidth(),
+            Input::make('task.name')
+                ->type('text')
+                ->max(255)
+                ->required()
+                ->title(__('task.name'))
+                ->placeholder('Введите название задачи…')
+                ->class('form-control w-100'),
 
             Group::make([
                 Select::make('task.executor_id')
@@ -147,6 +146,7 @@ class TaskEditLayout extends Rows
             Group::make([
                 DateTimer::make('task.end_datetime')
                     ->title('Дедлайн')
+                    ->placeholder('Выберите дату и время…')
                     ->enableTime()
                     ->allowInput()
                     ->help('Срок сдачи задачи')

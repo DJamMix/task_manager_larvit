@@ -7588,3 +7588,77 @@ body:has(.task-workspace) .nav-scroll-bar .nav-link.active {
         max-height: calc(100vh - 230px);
     }
 }
+
+
+/* =====================================================================
+ * Iteration 6 — Create Task Modal & Messenger Polish
+ * ===================================================================== */
+
+.tc-modal .form-group:has(.tc-field-title),
+.tc-modal .tc-field-title,
+.tc-modal input[name="task[name]"] {
+    width: 100% !important;
+    max-width: none !important;
+}
+.tc-modal .tc-field-title,
+.tc-modal input[name="task[name]"] {
+    border: 0 !important;
+    border-bottom: 1.5px solid var(--cd-border, #E2E5EB) !important;
+    border-radius: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+.tc-modal .tc-field-title:focus,
+.tc-modal input[name="task[name]"]:focus {
+    border-bottom-color: var(--cd-accent, #4F46E5) !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+.tc-modal .dropzone,
+.tc-modal .dz-clickable {
+    width: 100% !important;
+    min-height: 76px !important;
+    border: 1.5px dashed var(--cd-border-strong, #CBD1DC) !important;
+    border-radius: var(--cd-radius-md, 8px) !important;
+    background: var(--cd-bg-subtle, #F1F3F6) !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color var(--cd-transition-fast, 120ms),
+                background-color var(--cd-transition-fast, 120ms);
+}
+.tc-modal .dropzone:hover,
+.tc-modal .dz-clickable:hover {
+    border-color: var(--cd-accent, #4F46E5) !important;
+    background: var(--cd-accent-soft, #EEF2FF) !important;
+}
+
+/* Messenger sleek thin scrollbars & accent active chat */
+.bx-messenger__list,
+.bx-messenger__messages {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(17, 24, 39, 0.16) transparent;
+}
+.bx-messenger__list::-webkit-scrollbar,
+.bx-messenger__messages::-webkit-scrollbar {
+    width: 5px;
+}
+.bx-messenger__list::-webkit-scrollbar-track,
+.bx-messenger__messages::-webkit-scrollbar-track {
+    background: transparent;
+}
+.bx-messenger__list::-webkit-scrollbar-thumb,
+.bx-messenger__messages::-webkit-scrollbar-thumb {
+    background: rgba(17, 24, 39, 0.16);
+    border-radius: 999px;
+}
+.bx-messenger__list::-webkit-scrollbar-thumb:hover,
+.bx-messenger__messages::-webkit-scrollbar-thumb:hover {
+    background: rgba(17, 24, 39, 0.28);
+}
+.bx-chat-item.is-active {
+    background: var(--cd-accent-soft, #EEF2FF);
+}
