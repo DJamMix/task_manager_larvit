@@ -177,6 +177,57 @@ window.__crewdevUi = window.__crewdevUi || {
     document.addEventListener('DOMContentLoaded', boot);
     document.addEventListener('turbo:load', boot);
     document.addEventListener('turbo:render', boot);
+
+    // Останавливаем фоновый поллинг /admin/api/notifications после истечения сессии (419/401)
+    // и не дёргаем его на свёрнутых вкладках — защищает PHP-FPM и логи от шторма 419.
+    function installNotificationPollGuard() {
+        if (!window.axios || window.__crewdevNotifGuardInstalled) return;
+        window.__crewdevNotifGuardInstalled = true;
+
+        var isNotifUrl = function (url) {
+            return typeof url === 'string' && url.indexOf('/api/notifications') !== -1;
+        };
+
+        window.axios.interceptors.request.use(function (config) {
+            if (isNotifUrl(config && config.url)) {
+                if (window.__crewdevSessionExpired || document.hidden) {
+                    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                    if (controller) {
+                        controller.abort();
+                        config.signal = controller.signal;
+                    } else {
+                        return Promise.reject(new Error('Notification poll paused'));
+                    }
+                }
+            }
+            return config;
+        });
+
+        window.axios.interceptors.response.use(
+            function (response) {
+                return response;
+            },
+            function (error) {
+                var status = error && error.response ? error.response.status : 0;
+                var url = error && error.config ? error.config.url : '';
+                if (isNotifUrl(url) && (status === 419 || status === 401)) {
+                    window.__crewdevSessionExpired = true;
+                    document.querySelectorAll('[data-controller~="notification"]').forEach(function (el) {
+                        var list = (el.getAttribute('data-controller') || '')
+                            .split(/\s+/)
+                            .filter(function (c) { return c && c !== 'notification'; });
+                        if (list.length) el.setAttribute('data-controller', list.join(' '));
+                        else el.removeAttribute('data-controller');
+                    });
+                }
+                return Promise.reject(error);
+            }
+        );
+    }
+
+    installNotificationPollGuard();
+    document.addEventListener('DOMContentLoaded', installNotificationPollGuard);
+    document.addEventListener('turbo:load', installNotificationPollGuard);
 })();
 </script>
 @endauth
