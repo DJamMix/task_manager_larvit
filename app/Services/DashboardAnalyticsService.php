@@ -323,7 +323,7 @@ class DashboardAnalyticsService
         foreach (CarbonPeriod::create($from, $to) as $day) {
             /** @var Carbon $day */
             $key = $day->format('Y-m-d');
-            $labels[] = $day->format('d.m');
+            $labels[] = $day->format('d/m');
             $values[] = round((float) ($rows[$key] ?? 0), 2);
         }
 

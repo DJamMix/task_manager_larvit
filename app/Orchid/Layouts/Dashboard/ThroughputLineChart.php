@@ -15,7 +15,7 @@ class ThroughputLineChart extends Chart
     protected $target = 'chart_throughput';
 
     protected $lineOptions = [
-        'spline' => 1,
+        'spline' => 0,
         'regionFill' => 0,
         'hideDots' => 0,
         'hideLine' => 0,

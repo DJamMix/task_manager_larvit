@@ -15,7 +15,7 @@ class HoursLineChart extends Chart
     protected $target = 'chart_hours';
 
     protected $lineOptions = [
-        'spline' => 1,
+        'spline' => 0,
         'regionFill' => 1,
         'hideDots' => 0,
         'hideLine' => 0,

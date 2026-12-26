@@ -8,11 +8,9 @@ use Orchid\Screen\Layouts\Chart;
 
 class StatusPieChart extends Chart
 {
-    protected $type = self::TYPE_PIE;
+    protected $type = self::TYPE_BAR;
 
     protected $height = 320;
 
     protected $target = 'chart_status';
-
-    protected $maxSlices = 12;
 }
