@@ -132,7 +132,7 @@ return [
             '/css/app-shell.css?v=20261226s',
             '/css/ui-toast.css?v=20261226k',
             '/css/project-switcher.css?v=20261226s',
-            '/css/task-workspace.css?v=20261226s',
+            '/css/task-workspace.css?v=20261227a',
             '/css/act-composer.css?v=20261226j',
         ],
         'scripts'     => [

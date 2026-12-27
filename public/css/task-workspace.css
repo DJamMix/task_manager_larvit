@@ -8553,3 +8553,56 @@ body:has(.task-workspace) .nav-scroll-bar .nav-link.active {
     border-color: var(--cd-warning-border);
     color: var(--cd-text-primary);
 }
+
+/* Task History, Commits & Related Items in Dark Mode */
+[data-theme="dark"] .tw-event {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-event__user {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-event__time {
+    color: var(--cd-text-tertiary);
+}
+[data-theme="dark"] .tw-event__body {
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-event__body strong,
+[data-theme="dark"] .tw-event__body b {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-commits-empty {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-related-item {
+    background: var(--cd-bg-subtle);
+    border-color: var(--cd-border);
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-related-item__key {
+    color: #818CF8;
+}
+[data-theme="dark"] .tw-related-item__rel {
+    background: var(--cd-bg-muted);
+    color: var(--cd-text-secondary);
+}
+[data-theme="dark"] .tw-related-item__name {
+    color: var(--cd-text-primary);
+}
+[data-theme="dark"] .tw-related-item__name:hover {
+    color: #A5B4FC;
+}
+[data-theme="dark"] .tw-related-add {
+    border-top-color: var(--cd-border);
+}
+[data-theme="dark"] .tw-msg__image {
+    border-color: var(--cd-border);
+}
+[data-theme="dark"] .tw-msg__reply-to {
+    color: var(--cd-text-tertiary);
+    border-left-color: var(--cd-border-strong);
+}
